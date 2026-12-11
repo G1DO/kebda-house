@@ -68,7 +68,8 @@ export function customerFooter() {
           <a href="#/" class="brand-link">${brandLockup()}</a>
           <p>${esc(restaurant.description)}</p>
           <div class="social-row">
-            <a href="${esc(restaurant.instagram)}" target="_blank" rel="noreferrer" aria-label="Instagram">${icon('mail', 17)}</a>
+            ${restaurant.instagram ? `<a href="${esc(restaurant.instagram)}" target="_blank" rel="noreferrer" aria-label="Instagram">${icon('instagram', 17)}</a>` : ''}
+            ${restaurant.facebook ? `<a href="${esc(restaurant.facebook)}" target="_blank" rel="noreferrer" aria-label="Facebook">${icon('facebook', 17)}</a>` : ''}
             <a href="https://wa.me/${esc(restaurant.whatsapp)}" target="_blank" rel="noreferrer" aria-label="WhatsApp">${icon('message', 17)}</a>
             <a href="${esc(restaurant.mapUrl)}" target="_blank" rel="noreferrer" aria-label="Map">${icon('pin', 17)}</a>
           </div>

@@ -33,23 +33,25 @@ export function renderAdminDashboard(root) {
     const yesterdayEnd = endOfDay(addDays(new Date(), -1));
     const today = orders.filter((o) => isToday(o.createdAt));
     const todayValid = today.filter((o) => o.status !== 'cancelled');
+    const todayPaid = todayValid.filter((o) => o.payment.status === 'paid');
     const yesterday = orders.filter((o) => {
       const d = new Date(o.createdAt);
       return d >= yesterdayStart && d <= yesterdayEnd && o.status !== 'cancelled';
     });
-    const todaySales = sum(todayValid, (o) => o.total);
-    const yesterdaySales = sum(yesterday, (o) => o.total);
+    const yesterdayPaid = yesterday.filter((o) => o.payment.status === 'paid');
+    const todaySales = sum(todayPaid, (o) => o.total);
+    const yesterdaySales = sum(yesterdayPaid, (o) => o.total);
     const openOrders = orders.filter((o) => ACTIVE_STATUSES.includes(o.status));
     const newOrders = orders.filter((o) => o.status === 'new');
-    const avgTicket = todayValid.length ? todaySales / todayValid.length : 0;
-    const yesterdayAvg = yesterday.length ? yesterdaySales / yesterday.length : 0;
+    const avgTicket = todayPaid.length ? todaySales / todayPaid.length : 0;
+    const yesterdayAvg = yesterdayPaid.length ? yesterdaySales / yesterdayPaid.length : 0;
     const weekDays = daySeries(orders, addDays(new Date(), -6), new Date());
     const shift = getOpenShift();
     const shiftSummary = shift ? getShiftSummary(shift) : null;
     const topProducts = (() => {
       const since = startOfDay(addDays(new Date(), -6));
       const map = new Map();
-      orders.filter((o) => o.status !== 'cancelled' && new Date(o.createdAt) >= since).forEach((order) => {
+      orders.filter((o) => o.status !== 'cancelled' && o.payment.status === 'paid' && new Date(o.createdAt) >= since).forEach((order) => {
         order.items.forEach((item) => {
           const entry = map.get(item.productId) || { name: item.name, art: item.art, qty: 0, revenue: 0 };
           entry.qty += item.qty;
@@ -91,13 +93,13 @@ export function renderAdminDashboard(root) {
         </div>
         <div class="dashboard-hello__actions">
           <a href="#/admin/orders" class="btn btn--ghost btn--sm">${icon('clipboard', 15)} All orders</a>
-          <a href="#/kds" class="btn btn--ghost btn--sm">${icon('chef', 15)} Kitchen display</a>
+          ${can(role, 'kds') ? `<a href="#/kds" class="btn btn--ghost btn--sm">${icon('chef', 15)} Kitchen display</a>` : ''}
         </div>
       </div>
 
       <div class="kpi-grid">
         ${kpiCard({
-          label: 'Sales today', value: money(todaySales), meta: `${todayValid.length} orders · avg ${money(avgTicket)}`,
+          label: 'Sales today', value: money(todaySales), meta: `${todayPaid.length} paid · avg ${money(avgTicket)}`,
           iconName: 'chart', tone: 'brick', delta: relativeDelta(todaySales, yesterdaySales), deltaLabel: 'vs yesterday',
         })}
         ${kpiCard({
@@ -105,7 +107,7 @@ export function renderAdminDashboard(root) {
           iconName: 'clipboard', tone: 'amber', delta: relativeDelta(today.length, yesterday.length), deltaLabel: 'vs yesterday',
         })}
         ${kpiCard({
-          label: 'Average ticket', value: money(avgTicket), meta: 'per completed order today',
+          label: 'Average ticket', value: money(avgTicket), meta: 'paid orders today',
           iconName: 'receipt', tone: 'olive', delta: relativeDelta(avgTicket, yesterdayAvg), deltaLabel: 'vs yesterday',
         })}
         ${kpiCard({
@@ -188,7 +190,7 @@ export function renderAdminDashboard(root) {
               <thead><tr><th>Order</th><th>Customer</th><th>Type</th><th>Total</th><th>Status</th></tr></thead>
               <tbody>
                 ${recent.map((order) => `
-                  <tr data-order-open="${esc(order.id)}" class="row-clickable">
+                  <tr data-order-open="${esc(order.id)}" class="row-clickable" tabindex="0" role="button" aria-label="Open order ${esc(order.number)}">
                     <td><strong>${esc(order.number)}</strong><small>${esc(fmtTime(order.createdAt))} · ${esc(order.source)}</small></td>
                     <td>${esc(order.customer.name || 'Guest')}<small>${esc(order.customer.phone || '')}</small></td>
                     <td>${esc(order.type)}</td>
@@ -219,7 +221,7 @@ export function renderAdminDashboard(root) {
           `}
           <div class="quick-actions">
             <a href="#/pos">${icon('wallet', 17)} POS</a>
-            <a href="#/kds">${icon('chef', 17)} Kitchen</a>
+            ${can(role, 'kds') ? `<a href="#/kds">${icon('chef', 17)} Kitchen</a>` : ''}
             ${can(role, 'menu') ? `<a href="#/admin/menu">${icon('book', 17)} Menu</a>` : ''}
             ${can(role, 'reports') ? `<a href="#/admin/reports">${icon('chart', 17)} Reports</a>` : ''}
           </div>

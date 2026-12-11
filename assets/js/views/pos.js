@@ -63,7 +63,7 @@ export function renderPos(root) {
         </div>
       </header>
 
-      <main class="pos-main">
+      <main id="main" class="pos-main" tabindex="-1">
         <section class="pos-catalog">
           <div class="pos-catalog__head">
             <div>
@@ -192,7 +192,7 @@ export function renderPos(root) {
     gridEl.innerHTML = products.map((product) => `
       <button type="button" class="pos-product ${!product.available ? 'is-unavailable' : ''}" data-pos-add="${esc(product.id)}" ${!product.available ? 'disabled' : ''}>
         <span class="pos-product__art tint--${esc(product.categoryId)}">
-          <img src="assets/img/food/${esc(product.art || 'kebda')}.svg" alt="" loading="lazy">
+          <img src="${esc(product.image || `assets/img/food/${esc(product.art || 'kebda')}.svg`)}" alt="" loading="lazy">
           ${product.options?.length ? `<span class="pos-product__options">${icon('edit', 11)} options</span>` : ''}
           ${!product.available ? '<span class="pos-product__soldout">86</span>' : ''}
         </span>
@@ -387,6 +387,27 @@ export function renderPos(root) {
     input.addEventListener('change', () => {
       ticket[input.dataset.field] = input.value;
       if (input.dataset.field === 'area') paintTotals();
+      if (input.dataset.field === 'phone') {
+        const customer = getState().customers.find((c) => c.phone === normPhone(ticket.phone));
+        if (customer) {
+          if (!ticket.name && customer.name) {
+            ticket.name = customer.name;
+            root.querySelector('[data-field="name"]').value = customer.name;
+          }
+          if (ticket.type === 'delivery') {
+            if (!ticket.address && customer.address) {
+              ticket.address = customer.address;
+              root.querySelector('[data-field="address"]').value = customer.address;
+            }
+            if (customer.area) {
+              ticket.area = customer.area;
+              root.querySelector('[data-field="area"]').value = customer.area;
+              paintTotals();
+            }
+          }
+          toast(`Returning customer: ${customer.name}`, { type: 'success' });
+        }
+      }
     });
   });
 
@@ -398,7 +419,7 @@ export function renderPos(root) {
     const q = quote();
     openModal({
       title: 'Apply a discount',
-      subtitle: `Subtotal ${money(q.subtotal)} · manager permission recorded in the audit log`,
+      subtitle: `Subtotal ${money(q.subtotal)} · recorded in the audit log`,
       size: 'sm',
       iconName: 'tag',
       body: `
@@ -468,6 +489,10 @@ export function renderPos(root) {
       });
       return;
     }
+    if (role === 'cashier' && shift.staffId !== me?.id) {
+      toast('Another cashier has the open shift. Ask a manager to close it first.', { type: 'error' });
+      return;
+    }
     if (ticket.type === 'delivery') {
       if (!ticket.name.trim() || !ticket.phone.trim() || !ticket.address.trim()) {
         toast('Delivery needs a name, phone and address.', { type: 'error' });
@@ -491,6 +516,10 @@ export function renderPos(root) {
       return;
     }
     const q = quote();
+    if (ticket.type === 'delivery' && !q.minOrderMet) {
+      toast(`Delivery minimum is ${money(q.minOrder)}. Add more items first.`, { type: 'error' });
+      return;
+    }
     const name = ticket.name.trim() || (ticket.type === 'dine-in' ? 'Dine-in guest' : 'Takeaway guest');
     openModal({
       title: 'Confirm sale',

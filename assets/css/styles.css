@@ -8690,6 +8690,17 @@ select.input {
   padding: 2px 6px;
 }
 
+.kds-schedule {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: var(--amber-soft);
+  color: var(--amber);
+  border-radius: 999px;
+  padding: 2px 6px;
+  font-weight: 700;
+}
+
 .kds-items {
   padding: 2px 11px 6px;
 }

@@ -118,7 +118,7 @@ export function renderAdminMenu(root) {
       <tr class="menu-row ${product.archived ? 'is-archived' : ''} ${!product.available ? 'is-unavailable' : ''}">
         <td>
           <div class="menu-product">
-            <span class="menu-product__art tint--${esc(product.categoryId)}"><img src="assets/img/food/${esc(product.art || 'kebda')}.svg" alt=""></span>
+            <span class="menu-product__art tint--${esc(product.categoryId)}"><img src="${esc(product.image || `assets/img/food/${esc(product.art || 'kebda')}.svg`)}" alt=""></span>
             <div><strong>${esc(product.name)}</strong><small>${esc(product.description).slice(0, 76)}${product.description.length > 76 ? '…' : ''}</small>${product.archived ? '<span class="badge badge--soft badge--slate badge--tiny">Archived</span>' : ''}</div>
           </div>
         </td>
@@ -358,6 +358,10 @@ export function renderAdminMenu(root) {
                   </select>
                 </label>
               </div>
+              <label class="field">
+                <span>Product photo URL <small>(optional — overrides the illustration)</small></span>
+                <input class="input" name="photoUrl" value="${esc(product?.photoUrl || '')}" placeholder="https://…/your-dish.jpg">
+              </label>
               <div class="toggle-grid">
                 <label class="check-toggle"><input type="checkbox" name="available" ${product?.available !== false ? 'checked' : ''}><span>Available now</span></label>
                 <label class="check-toggle"><input type="checkbox" name="featured" ${product?.featured ? 'checked' : ''}><span>Featured on home</span></label>
@@ -528,6 +532,7 @@ export function renderAdminMenu(root) {
             categoryId: String(data.get('categoryId')),
             price,
             art: String(data.get('art')),
+            photoUrl: String(data.get('photoUrl') || '').trim(),
             available: data.get('available') === 'on',
             featured: data.get('featured') === 'on',
             bestSeller: data.get('bestSeller') === 'on',

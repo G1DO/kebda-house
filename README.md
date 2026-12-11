@@ -81,6 +81,7 @@ This is a **front-end prototype** with **no backend**. All demo data lives in th
 - `BroadcastChannel` + the `storage` event make the website, POS and kitchen screen update **live across tabs** of the same browser.
 - Each tab shows the same order queue; open the customer tracking page in one tab and change the order in the admin tab to see it update.
 - Online payments are a **simulated gateway** — no money moves. Cash, card-terminal and online states are fully modelled.
+- Sales reports and the dashboard count **paid** orders only. Pending cash orders appear in the order queue and can be recorded as paid (which links cash to the open shift) but are not included in net sales or customer spend until paid.
 - The kitchen sound is generated with the browser audio API. Click anywhere on the kitchen screen once if the browser requires a gesture before playing audio.
 - Data is per browser. Clearing site data resets the demo. **Settings → Data & backup → Reset demo** restores the seeded data instantly.
 - JSON backup and orders CSV are available; no server, no database, no deployment secrets.
@@ -141,6 +142,8 @@ Deliberately **not included** (per the agreed scope): inventory/recipes/stock de
 - Replace the simulated online-payment step with the agreed provider (merchant account, credentials, fees and refund flow need client sign-off).
 - Use server-side receipt/payment flows and a proper printing setup if browser printing is not enough.
 - Move audit logs, backups and reporting to server-side storage with retention rules.
+- Replace browser storage with transactional server writes. Two tabs can still race if they write at exactly the same moment; the demo merges late orders and refreshes the order counter, but it is not a multi-device database.
+- Add verification for public order tracking. The demo looks up an order by its number or phone without an extra secret; production should use a tracking token or SMS/WhatsApp verification.
 - Connect WhatsApp/SMS notifications once a provider and message workflow are chosen.
 - This prototype is a single-branch model by design.
 

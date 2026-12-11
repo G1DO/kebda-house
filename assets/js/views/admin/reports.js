@@ -80,11 +80,12 @@ export function renderAdminReports(root) {
     const allOrders = getOrders();
     const filtered = filterRange(allOrders, range);
     const valid = filtered.filter((o) => o.status !== 'cancelled');
+    const paid = valid.filter((o) => o.payment.status === 'paid');
     const cancelled = filtered.filter((o) => o.status === 'cancelled');
-    const sales = sum(valid, (o) => o.total);
-    const discounts = sum(valid, (o) => o.discount?.amount || 0);
-    const deliveryFees = sum(valid, (o) => o.deliveryFee || 0);
-    const avg = valid.length ? sales / valid.length : 0;
+    const sales = sum(paid, (o) => o.total);
+    const discounts = sum(paid, (o) => o.discount?.amount || 0);
+    const deliveryFees = sum(paid, (o) => o.deliveryFee || 0);
+    const avg = paid.length ? sales / paid.length : 0;
     const refunds = valid.filter((o) => o.payment.status === 'refunded');
     const refundAmount = sum(refunds, (o) => o.total);
 
@@ -93,22 +94,23 @@ export function renderAdminReports(root) {
     const prevStart = new Date(prevEnd.getTime() - spanMs);
     const prevRange = { start: prevStart, end: prevEnd };
     const prevValid = filterRange(allOrders, prevRange).filter((o) => o.status !== 'cancelled');
-    const prevSales = sum(prevValid, (o) => o.total);
-    const prevAvg = prevValid.length ? prevSales / prevValid.length : 0;
+    const prevPaid = prevValid.filter((o) => o.payment.status === 'paid');
+    const prevSales = sum(prevPaid, (o) => o.total);
+    const prevAvg = prevPaid.length ? prevSales / prevPaid.length : 0;
 
     const rangeLabel = `${esc(fmtDateTime(range.start).split(' · ')[0])} – ${esc(fmtDateTime(range.end).split(' · ')[0])}`;
     caption.innerHTML = `${icon('calendar', 14)} Showing <strong>${valid.length}</strong> orders · ${rangeLabel}`;
 
     let series;
     if (stateFilters.range === 'today') {
-      series = buildHourlySeries(valid);
+      series = buildHourlySeries(paid);
     } else {
-      series = buildDailySeries(valid, range);
+      series = buildDailySeries(paid, range);
     }
 
     const sourceSegments = [
-      { label: 'Website', value: sum(valid.filter((o) => o.source === 'website'), (o) => o.total), color: CHART_COLORS[0] },
-      { label: 'POS', value: sum(valid.filter((o) => o.source === 'pos'), (o) => o.total), color: CHART_COLORS[1] },
+      { label: 'Website', value: sum(paid.filter((o) => o.source === 'website'), (o) => o.total), color: CHART_COLORS[0] },
+      { label: 'POS', value: sum(paid.filter((o) => o.source === 'pos'), (o) => o.total), color: CHART_COLORS[1] },
     ];
     const typeSegments = [
       { key: 'delivery', label: 'Delivery' },
@@ -117,8 +119,8 @@ export function renderAdminReports(root) {
       { key: 'takeaway', label: 'Takeaway' },
     ].map((t, i) => ({
       ...t,
-      value: sum(valid.filter((o) => o.type === t.key), (o) => o.total),
-      count: valid.filter((o) => o.type === t.key).length,
+      value: sum(paid.filter((o) => o.type === t.key), (o) => o.total),
+      count: paid.filter((o) => o.type === t.key).length,
       color: CHART_COLORS[(i + 2) % CHART_COLORS.length],
     })).filter((t) => t.value || t.count);
     const paymentSegments = [
@@ -127,13 +129,13 @@ export function renderAdminReports(root) {
       { key: 'online', label: 'Online' },
     ].map((p, i) => ({
       ...p,
-      value: sum(valid.filter((o) => o.payment.method === p.key), (o) => o.total),
-      count: valid.filter((o) => o.payment.method === p.key).length,
+      value: sum(paid.filter((o) => o.payment.method === p.key), (o) => o.total),
+      count: paid.filter((o) => o.payment.method === p.key).length,
       color: CHART_COLORS[(i + 3) % CHART_COLORS.length],
     })).filter((p) => p.value || p.count);
 
     const productMap = new Map();
-    valid.forEach((order) => order.items.forEach((item) => {
+    paid.forEach((order) => order.items.forEach((item) => {
       const entry = productMap.get(item.productId) || { name: item.name, art: item.art, qty: 0, revenue: 0 };
       entry.qty += item.qty;
       entry.revenue += item.lineTotal;
@@ -155,8 +157,8 @@ export function renderAdminReports(root) {
 
     content.innerHTML = `
       <div class="kpi-grid kpi-grid--reports">
-        ${kpiCard({ label: 'Net sales', value: money(sales), meta: `${valid.length} orders in period`, iconName: 'chart', tone: 'brick', delta: prevValid.length ? relativeDelta(sales, prevSales) : null, deltaLabel: 'vs prev.' })}
-        ${kpiCard({ label: 'Orders', value: num(valid.length), meta: `${cancelled.length} cancelled`, iconName: 'clipboard', tone: 'amber', delta: prevValid.length ? relativeDelta(valid.length, prevValid.length) : null, deltaLabel: 'vs prev.' })}
+        ${kpiCard({ label: 'Net sales', value: money(sales), meta: `${paid.length} paid orders · refunds excluded`, iconName: 'chart', tone: 'brick', delta: prevValid.length ? relativeDelta(sales, prevSales) : null, deltaLabel: 'vs prev.' })}
+        ${kpiCard({ label: 'Orders', value: num(valid.length), meta: `${paid.length} paid · ${cancelled.length} cancelled`, iconName: 'clipboard', tone: 'amber', delta: prevValid.length ? relativeDelta(valid.length, prevValid.length) : null, deltaLabel: 'vs prev.' })}
         ${kpiCard({ label: 'Average ticket', value: money(avg), meta: `Best day: ${bestDay(series)}`, iconName: 'receipt', tone: 'olive', delta: prevValid.length ? relativeDelta(avg, prevAvg) : null, deltaLabel: 'vs prev.' })}
         ${kpiCard({ label: 'Discounts given', value: money(discounts), meta: `${money(deliveryFees)} delivery fees collected`, iconName: 'tag', tone: 'slate' })}
       </div>
@@ -164,7 +166,7 @@ export function renderAdminReports(root) {
       <div class="report-grid">
         <section class="card report-chart-card">
           <div class="card__head">
-            <div><h2>${stateFilters.range === 'today' ? 'Sales by time of day' : 'Sales by day'}</h2><p>Non-cancelled orders · ${esc(stateFilters.range === 'today' ? 'today' : 'selected period')}</p></div>
+            <div><h2>${stateFilters.range === 'today' ? 'Sales by time of day' : 'Sales by day'}</h2><p>Paid orders · ${esc(stateFilters.range === 'today' ? 'today' : 'selected period')}</p></div>
             <span class="report-total">${money(sales)}</span>
           </div>
           ${barChart({ labels: series.labels, values: series.values, height: 220, valuePrefix: 'EGP ' })}

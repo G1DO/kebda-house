@@ -140,7 +140,7 @@ export function renderAdminOrders(root, { query = {} } = {}) {
     body.innerHTML = filtered.map((order) => {
       const late = ['new', 'accepted', 'preparing', 'ready', 'out_for_delivery'].includes(order.status) && minutesSince(order.createdAt) >= 15;
       return `
-      <tr class="row-clickable order-row ${order.status === 'new' ? 'order-row--new' : ''} ${late ? 'order-row--late' : ''}" data-order-open="${esc(order.id)}">
+      <tr class="row-clickable order-row ${order.status === 'new' ? 'order-row--new' : ''} ${late ? 'order-row--late' : ''}" data-order-open="${esc(order.id)}" tabindex="0" role="button" aria-label="Open order ${esc(order.number)}">
         <td>
           <div class="order-ref">
             <span class="order-ref__number">${esc(order.number)}</span>
@@ -288,6 +288,7 @@ function drawerBody(order, role) {
   const canManage = can(role, 'orders_manage');
   const canCancel = can(role, 'cancel');
   const canRefund = can(role, 'refunds');
+  const canPay = can(role, 'payments');
   const status = STATUS[order.status];
   const shift = getState().shifts.find((s) => s.id === order.shiftId);
   return `
@@ -377,7 +378,7 @@ function drawerBody(order, role) {
             ${order.payment.status === 'refunded' ? `<p class="detail-payment__note">Refunded ${esc(timeAgo(order.payment.refundedAt))}${order.payment.refundNote ? ` — ${esc(order.payment.refundNote)}` : ''}</p>` : ''}
           </div>
           <div class="detail-payment__actions">
-            ${order.payment.status === 'pending' && canManage ? `<button type="button" class="btn btn--ghost btn--sm" data-mark-paid>${icon('check', 14)} Mark paid</button>` : ''}
+            ${order.payment.status === 'pending' && canPay ? `<button type="button" class="btn btn--ghost btn--sm" data-mark-paid>${icon('check', 14)} Mark paid</button>` : ''}
             ${order.payment.status === 'paid' && canRefund ? `<button type="button" class="btn btn--ghost btn--sm" data-refund-order>${icon('refresh', 14)} Record refund</button>` : ''}
           </div>
         </div>

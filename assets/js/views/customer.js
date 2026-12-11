@@ -5,7 +5,7 @@ import {
   getState, getProducts, getCategories, getRestaurant, createOrder, quoteOrder,
   validateCoupon, getOrder, subscribe,
 } from '../store.js';
-import { getCart, clearCart } from '../cart.js';
+import { getCart, clearCart, syncCartPrices } from '../cart.js';
 import { STATUS, PAYMENT_METHODS, CATEGORY_ART } from '../data.js';
 import { toast, printReceipt, statusBadge, paymentBadge, emptyState, whatsappLink } from '../ui.js';
 import {
@@ -384,6 +384,7 @@ function checkoutItemRow(item) {
 
 export function renderCheckout(root, { query = {} } = {}) {
   const restaurant = getRestaurant();
+  syncCartPrices();
   const cart = getCart();
   if (!cart.items.length) {
     root.innerHTML = page('menu', `
@@ -703,10 +704,11 @@ export function renderCheckout(root, { query = {} } = {}) {
       form.querySelector('.has-error input')?.focus();
       return;
     }
-    if (!restaurant.isOpen) {
+    if (!getRestaurant().isOpen) {
       toast('The kitchen is currently closed.', { type: 'error' });
       return;
     }
+    syncCartPrices();
     const unavailable = currentCart().items.find((item) => {
       const product = getState().products.find((p) => p.id === item.productId);
       return !product || product.archived || !product.available;
@@ -865,6 +867,7 @@ function orderStatusCard(order, { confirmation = false } = {}) {
             <div><span>Subtotal</span><span>${money(order.subtotal)}</span></div>
             ${order.discount ? `<div><span>Discount (${esc(order.discount.code)})</span><span>−${money(order.discount.amount)}</span></div>` : ''}
             ${order.deliveryFee ? `<div><span>Delivery</span><span>${money(order.deliveryFee)}</span></div>` : ''}
+            ${order.tax ? `<div><span>Tax</span><span>${money(order.tax)}</span></div>` : ''}
             <div class="track-totals__grand"><span>Total</span><span>${money(order.total)}</span></div>
           </div>
         </div>

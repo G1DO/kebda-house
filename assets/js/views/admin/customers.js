@@ -59,7 +59,7 @@ export function renderAdminCustomers(root) {
       return haystack.includes(search.toLowerCase());
     });
     body.innerHTML = filtered.map((customer) => `
-      <tr class="row-clickable" data-customer-open="${esc(customer.phone)}">
+      <tr class="row-clickable" data-customer-open="${esc(customer.phone)}" tabindex="0" role="button" aria-label="Open customer ${esc(customer.name)}">
         <td>
           <div class="customer-cell">
             <span class="avatar">${esc(initials(customer.name))}</span>

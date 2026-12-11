@@ -173,6 +173,16 @@ function scrollToId(id) {
 document.addEventListener('cart:change', updateCartBadges);
 
 document.addEventListener('click', (event) => {
+  if (event.target.closest('.skip-link')) {
+    event.preventDefault();
+    const main = document.getElementById('main');
+    if (main) {
+      main.setAttribute('tabindex', '-1');
+      main.focus({ preventScroll: true });
+      main.scrollIntoView({ block: 'start' });
+    }
+    return;
+  }
   if (event.target.closest('[data-open-cart]')) {
     event.preventDefault();
     openCartDrawer();
@@ -207,6 +217,14 @@ document.addEventListener('click', (event) => {
   }
 });
 
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter' && event.key !== ' ') return;
+  const target = event.target.closest('[data-order-open], [data-customer-open], [data-view-shift]');
+  if (!target || target.closest('button, a, input, select, textarea')) return;
+  event.preventDefault();
+  target.click();
+});
+
 subscribe((meta) => {
   if (!meta) return;
   if (meta.type === 'auth') {
@@ -217,8 +235,13 @@ subscribe((meta) => {
     }
     return;
   }
-  if (meta.type === 'order.created' && meta.source === 'website' && resolveRoute().path.startsWith('/admin')) {
-    toast(`New website order ${meta.orderNumber} is waiting.`, { type: 'info', title: 'New order' });
+  if (meta.type === 'order.created' && meta.source === 'website') {
+    const path = resolveRoute().path;
+    if (path.startsWith('/admin')) {
+      toast(`New website order ${meta.orderNumber} is waiting.`, { type: 'info', title: 'New order' });
+    } else if (path.startsWith('/pos')) {
+      toast(`New website order ${meta.orderNumber} — open Orders to review it.`, { type: 'info', title: 'New website order' });
+    }
   }
 });
 

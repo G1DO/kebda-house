@@ -102,6 +102,7 @@ export function renderAdminStaff(root) {
 
   const openStaffEditor = (staffId) => {
     const member = staffId ? getStaff().find((s) => s.id === staffId) : null;
+    const isSelf = !!member && member.id === me?.id;
     openModal({
       title: member ? 'Edit staff member' : 'Add staff member',
       subtitle: member ? 'Update account details and access.' : 'Create a phone-number login for a team member.',
@@ -113,14 +114,17 @@ export function renderAdminStaff(root) {
           <label class="field"><span>Phone number</span><input class="input" type="tel" name="phone" value="${esc(member?.phone || '')}" placeholder="0100 000 0000" required></label>
           <label class="field"><span>Role</span>
             <select class="input" name="role">
-              ${ROLE_ORDER.filter((r) => r !== 'owner' || member?.role === 'owner').map((r) => `<option value="${r}" ${member?.role === r ? 'selected' : ''}>${ROLE_META[r].label} — ${esc(ROLE_META[r].blurb)}</option>`).join('')}
+              ${ROLE_ORDER.filter((r) => (r !== 'owner' || member?.role === 'owner') && (!isSelf || r === 'owner')).map((r) => `<option value="${r}" ${member?.role === r ? 'selected' : ''}>${ROLE_META[r].label} — ${esc(ROLE_META[r].blurb)}</option>`).join('')}
             </select>
+            ${isSelf ? '<small>You cannot change your own owner role.</small>' : ''}
           </label>
           <label class="field">
             <span>${member ? 'New password (leave blank to keep current)' : 'Password'}</span>
             <input class="input" type="text" name="password" value="" placeholder="${member ? '••••••••' : 'At least 6 characters'}" autocomplete="new-password" ${member ? '' : 'required'}>
           </label>
-          ${member ? `<label class="check-toggle"><input type="checkbox" name="active" ${member.active ? 'checked' : ''}><span>Account is active</span></label>` : ''}
+          ${member ? (isSelf
+            ? `<input type="hidden" name="active" value="on"><label class="check-toggle"><input type="checkbox" checked disabled><span>Your own account is always active</span></label>`
+            : `<label class="check-toggle"><input type="checkbox" name="active" ${member.active ? 'checked' : ''}><span>Account is active</span></label>`) : ''}
           <div class="modal-actions">
             <button type="button" class="btn btn--ghost" data-close>Cancel</button>
             <button type="submit" class="btn btn--primary">${member ? 'Save changes' : 'Create account'}</button>

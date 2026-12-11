@@ -208,7 +208,7 @@ export function daySeries(orders, start, end) {
       label: new Intl.DateTimeFormat('en-EG', { weekday: 'short' }).format(cursor),
       date: new Date(cursor),
       orders: dayOrders.length,
-      sales: sum(dayOrders.filter((o) => o.status !== 'cancelled'), (o) => o.total),
+      sales: sum(dayOrders.filter((o) => o.status !== 'cancelled' && o.payment.status === 'paid'), (o) => o.total),
     });
     cursor.setDate(cursor.getDate() + 1);
     guard += 1;

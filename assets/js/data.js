@@ -88,9 +88,9 @@ export const CAPABILITIES = {
   owner: ['*'],
   manager: [
     'dashboard', 'orders', 'orders_manage', 'menu', 'menu_edit', 'customers', 'staff_view',
-    'shifts', 'shifts_manage', 'reports', 'pos', 'kds', 'discounts', 'refunds', 'cancel', 'print',
+    'shifts', 'shifts_manage', 'reports', 'pos', 'kds', 'discounts', 'refunds', 'cancel', 'print', 'payments',
   ],
-  cashier: ['dashboard', 'orders', 'shifts', 'pos', 'print', 'discounts'],
+  cashier: ['dashboard', 'orders', 'shifts', 'pos', 'print', 'discounts', 'payments'],
   kitchen: ['kds'],
 };
 
@@ -100,6 +100,7 @@ export const CAP_LABELS = [
   ['discounts', 'Apply discounts and coupons'],
   ['cancel', 'Cancel orders'],
   ['refunds', 'Record refunds & payment corrections'],
+  ['payments', 'Record payments & mark orders paid'],
   ['reports', 'View financial reports'],
   ['shifts_manage', 'Open, close & reconcile shifts'],
   ['staff_view', 'View staff accounts'],
@@ -175,6 +176,7 @@ function product(id, categoryId, name, description, price, art, extra = {}) {
     price,
     art,
     image: ART[art],
+    photoUrl: '',
     available: true,
     archived: false,
     featured: false,
@@ -599,8 +601,8 @@ function buildSeed() {
     { id: 'audit_1', at: nowMinus(60 * 48), actor: 'Ahmed El-Sayed', role: 'owner', action: 'settings.updated', details: 'Updated delivery fee for New Cairo to EGP 50' },
     { id: 'audit_2', at: nowMinus(60 * 30), actor: 'Mona Khalil', role: 'manager', action: 'product.price_changed', details: 'Mixed Grill Platter: EGP 300 → EGP 320' },
     { id: 'audit_3', at: nowMinus(60 * 26), actor: 'Karim Adel', role: 'cashier', action: 'shift.opened', details: 'Opening cash EGP 500' },
-    { id: 'audit_4', at: nowMinus(60 * 5), actor: 'Mona Khalil', role: 'manager', action: 'order.cancelled', details: 'KB-1019 cancelled — Item unavailable' },
-    { id: 'audit_5', at: nowMinus(60 * 3), actor: 'Hany Mostafa', role: 'kitchen', action: 'order.ready', details: 'KB-1024 marked ready' },
+    { id: 'audit_4', at: nowMinus(60 * 5), actor: 'Mona Khalil', role: 'manager', action: 'order.cancelled', details: `${orders.find((o) => o.cancelReason === 'Item unavailable')?.number || 'KB-1011'} cancelled — Item unavailable` },
+    { id: 'audit_5', at: nowMinus(60 * 3), actor: 'Hany Mostafa', role: 'kitchen', action: 'order.ready', details: `${orders.find((o) => o.status === 'ready')?.number || 'KB-1028'} marked ready` },
   ];
 
   const state = {

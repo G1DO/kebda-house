@@ -200,7 +200,8 @@ export function toCsv(rows) {
     .map((row) =>
       row
         .map((cell) => {
-          const s = String(cell ?? '');
+          let s = String(cell ?? '');
+          if (typeof cell === 'string' && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
           return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
         })
         .join(',')

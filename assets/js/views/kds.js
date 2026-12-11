@@ -65,7 +65,7 @@ export function renderKds(root) {
         </div>
       </div>
 
-      <main class="kds-board" data-kds-board></main>
+      <main id="main" class="kds-board" data-kds-board tabindex="-1"></main>
     </div>
   `;
 
@@ -123,6 +123,7 @@ export function renderKds(root) {
           <span class="badge badge--${order.status === 'new' ? 'red' : order.status === 'accepted' ? 'blue' : order.status === 'preparing' ? 'amber' : 'green'} badge--tiny"><span class="badge__dot"></span>${esc(order.status === 'new' ? 'New' : order.status === 'accepted' ? 'Accepted' : order.status === 'preparing' ? 'Preparing' : 'Ready')}</span>
           <span>${esc(fmtTime(order.createdAt))}</span>
           <span>${esc(order.customer.name || 'Guest')}</span>
+          ${order.preferredTime && order.preferredTime !== 'ASAP' ? `<span class="kds-schedule">${icon('clock', 11)} ${esc(order.preferredTime)}</span>` : ''}
         </div>
         <ul class="kds-items">
           ${order.items.map((item) => `
@@ -138,7 +139,7 @@ export function renderKds(root) {
         </ul>
         ${order.customer.notes ? `<div class="kds-ticket__note">${icon('info', 13)} ${esc(order.customer.notes)}</div>` : ''}
         <footer class="kds-ticket__foot">
-          ${column === 'incoming' ? `<button type="button" class="kds-action kds-action--start" data-kds-status="${esc(order.id)}" data-to="preparing">${icon('flame', 17)} Start preparing</button>` : ''}
+          ${column === 'incoming' ? `<button type="button" class="kds-action kds-action--start" data-kds-status="${esc(order.id)}" data-to="preparing">${icon('flame', 17)} ${order.status === 'new' ? 'Accept & start' : 'Start preparing'}</button>` : ''}
           ${column === 'preparing' ? `<button type="button" class="kds-action kds-action--ready" data-kds-status="${esc(order.id)}" data-to="ready">${icon('check', 17)} Mark ready</button>` : ''}
           ${column === 'ready' ? `<button type="button" class="kds-action kds-action--bump" data-kds-bump="${esc(order.id)}">${icon('checkCircle', 17)} ${order.type === 'delivery' ? 'Hand to driver' : 'Hand off'}</button>` : ''}
           <span class="kds-ticket__price">${money(order.total)}</span>
@@ -204,6 +205,14 @@ export function renderKds(root) {
   const clickHandler = (event) => {
     const statusBtn = event.target.closest('[data-kds-status]');
     if (statusBtn) {
+      const current = getOrders().find((o) => o.id === statusBtn.dataset.kdsStatus);
+      if (current?.status === 'new') {
+        const accepted = setOrderStatus(statusBtn.dataset.kdsStatus, 'accepted');
+        if (!accepted.ok) {
+          toast(accepted.message, { type: 'error' });
+          return;
+        }
+      }
       const result = setOrderStatus(statusBtn.dataset.kdsStatus, statusBtn.dataset.to);
       if (!result.ok) toast(result.message, { type: 'error' });
       else toast(`${result.order.number} → ${statusBtn.dataset.to === 'preparing' ? 'Preparing' : 'Ready'}`, { type: 'success' });

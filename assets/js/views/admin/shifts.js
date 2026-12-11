@@ -94,7 +94,7 @@ export function renderAdminShifts(root) {
                 const s = shift.summary || {};
                 const variance = Number(shift.variance) || 0;
                 return `
-                  <tr class="row-clickable" data-view-shift="${esc(shift.id)}">
+                  <tr class="row-clickable" data-view-shift="${esc(shift.id)}" tabindex="0" role="button" aria-label="Open shift summary for ${esc(shift.staffName)}">
                     <td><strong>${esc(fmtDateTime(shift.openedAt))}</strong><small>Closed ${esc(fmtTime(shift.closedAt))}</small></td>
                     <td>${esc(shift.staffName)}</td>
                     <td>${s.ordersCount ?? '—'}</td>

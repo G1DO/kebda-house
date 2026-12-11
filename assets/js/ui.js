@@ -62,6 +62,7 @@ function trapFocus(event, container) {
 }
 
 let overlaySeq = 0;
+const overlayStack = [];
 
 export function closeAllOverlays() {
   document.querySelectorAll('.overlay').forEach((el) => {
@@ -93,6 +94,7 @@ export function openModal({ title, subtitle = '', body = '', footer = '', size =
     </div>
   `;
   document.getElementById('overlays').appendChild(overlay);
+  overlayStack.push(overlay);
   syncScrollLock();
   const modalEl = overlay.querySelector('.modal');
   requestAnimationFrame(() => modalEl.focus({ preventScroll: true }));
@@ -103,6 +105,8 @@ export function openModal({ title, subtitle = '', body = '', footer = '', size =
     closed = true;
     overlay.classList.add('overlay--closing');
     setTimeout(() => {
+      const index = overlayStack.indexOf(overlay);
+      if (index >= 0) overlayStack.splice(index, 1);
       overlay.remove();
       syncScrollLock();
     }, 160);
@@ -113,6 +117,7 @@ export function openModal({ title, subtitle = '', body = '', footer = '', size =
     }
   };
   const onKey = (event) => {
+    if (overlayStack[overlayStack.length - 1] !== overlay) return;
     if (event.key === 'Escape') close();
     else trapFocus(event, modalEl);
   };
@@ -147,6 +152,7 @@ export function openPanel({ title, body = '', footer = '', iconName = '', width 
     </aside>
   `;
   document.getElementById('overlays').appendChild(overlay);
+  overlayStack.push(overlay);
   syncScrollLock();
   requestAnimationFrame(() => {
     overlay.classList.add('overlay--visible');
@@ -159,6 +165,8 @@ export function openPanel({ title, body = '', footer = '', iconName = '', width 
     closed = true;
     overlay.classList.remove('overlay--visible');
     setTimeout(() => {
+      const index = overlayStack.indexOf(overlay);
+      if (index >= 0) overlayStack.splice(index, 1);
       overlay.remove();
       syncScrollLock();
     }, 180);
@@ -169,6 +177,7 @@ export function openPanel({ title, body = '', footer = '', iconName = '', width 
     }
   };
   const onKey = (event) => {
+    if (overlayStack[overlayStack.length - 1] !== overlay) return;
     if (event.key === 'Escape') close();
     else trapFocus(event, overlay.querySelector('.panel'));
   };

@@ -1,5 +1,6 @@
 import { icon } from './icons.js';
 import { openPanel, toast, optionsSummary } from './ui.js';
+import { getProducts } from './store.js';
 import { esc, money, safeGet, safeSet, sum } from './utils.js';
 
 const CART_KEY = 'kebda_house_cart_v1';
@@ -88,6 +89,31 @@ export function removeCartItem(key) {
 
 export function clearCart() {
   write({ items: [] });
+}
+
+export function syncCartPrices() {
+  const cart = read();
+  if (!cart.items.length) return cart;
+  const products = getProducts({ includeArchived: true });
+  let changed = false;
+  const items = cart.items.map((item) => {
+    const product = products.find((p) => p.id === item.productId);
+    if (!product) return item;
+    const options = (item.options || []).map((option) => {
+      const group = product.options?.find((g) => g.id === option.groupId);
+      const choice = group?.choices.find((c) => c.id === option.choiceId);
+      return choice ? { ...option, choiceName: choice.name, price: choice.price } : option;
+    });
+    const unitPrice = product.price + sum(options, (o) => o.price);
+    const lineTotal = Math.round(unitPrice * item.qty * 100) / 100;
+    if (unitPrice !== item.unitPrice || lineTotal !== item.lineTotal || product.name !== item.name) {
+      changed = true;
+      return { ...item, name: product.name, art: product.art, unitPrice, lineTotal, options };
+    }
+    return item;
+  });
+  if (changed) write({ ...cart, items });
+  return changed ? { ...cart, items } : cart;
 }
 
 function itemRow(item) {

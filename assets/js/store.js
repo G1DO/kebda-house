@@ -244,7 +244,7 @@ export function validateCoupon(code, subtotal) {
     return { ok: false, message: `Minimum order for ${coupon.code} is EGP ${coupon.minOrder}.`, coupon, amount: 0 };
   }
   const amount = coupon.type === 'percent'
-    ? Math.round(subtotal * (coupon.value / 100) * 100) / 100
+    ? Math.round(subtotal * (Math.min(100, coupon.value) / 100) * 100) / 100
     : Math.min(coupon.value, subtotal);
   return { ok: true, message: `${coupon.code} applied`, coupon, amount };
 }
@@ -255,7 +255,7 @@ export function quoteOrder({ items, type, areaName, couponCode, taxRate, manualD
   const manualValue = Number(manualDiscount?.value) || 0;
   if (manualValue > 0) {
     const amount = manualDiscount.type === 'percent'
-      ? Math.round(subtotal * (manualValue / 100) * 100) / 100
+      ? Math.round(subtotal * (Math.min(100, manualValue) / 100) * 100) / 100
       : Math.min(manualValue, subtotal);
     discount = {
       code: 'POS DISCOUNT',
@@ -284,13 +284,33 @@ export function quoteOrder({ items, type, areaName, couponCode, taxRate, manualD
   const taxable = Math.max(0, subtotal - (discount?.amount || 0)) + deliveryFee;
   const rate = Number(taxRate ?? restaurant.taxRate) || 0;
   const tax = Math.round(taxable * (rate / 100) * 100) / 100;
-  const total = Math.round((subtotal - (discount?.amount || 0) + deliveryFee + tax) * 100) / 100;
+  const total = Math.max(0, Math.round((subtotal - (discount?.amount || 0) + deliveryFee + tax) * 100) / 100);
   const minOrder = restaurant.delivery.minOrder;
   const minOrderMet = type !== 'delivery' || subtotal >= minOrder;
   return { subtotal, discount, deliveryFee, tax, total, minOrder, minOrderMet };
 }
 
+function mergeLatestOrders() {
+  try {
+    const raw = localStorage.getItem(DB_KEY);
+    if (!raw) return;
+    const latest = JSON.parse(raw);
+    if (!latest || latest.version !== 1) return;
+    const ids = new Set(state.orders.map((o) => o.id));
+    (latest.orders || []).forEach((order) => {
+      if (!ids.has(order.id)) {
+        state.orders.push(order);
+        ids.add(order.id);
+      }
+    });
+    state.counters.order = Math.max(state.counters.order || 0, latest.counters?.order || 0);
+  } catch {
+    /* local storage unavailable — continue with in-memory state */
+  }
+}
+
 export function createOrder(input) {
+  mergeLatestOrders();
   const staff = currentStaff();
   const restaurant = state.restaurant;
   const items = input.items.map((item) => ({
@@ -399,9 +419,10 @@ export function setOrderStatus(orderId, status, options = {}) {
     by: options.by || staff?.name || 'System',
     ...(options.reason ? { reason: options.reason } : {}),
   });
-  if (status === 'completed' && order.type !== 'delivery' && order.payment.status === 'pending' && order.payment.method !== 'online') {
+  if (status === 'completed' && order.payment.status === 'pending') {
     order.payment.status = 'paid';
     order.payment.paidAt = nowIso();
+    attachCashToOpenShift(order);
   }
   addAuditEntry('order.status', `${order.number} moved to ${STATUS[status].label}${options.reason ? ` — ${options.reason}` : ''}`);
   commit({ type: 'order.status', orderId: order.id, orderNumber: order.number, status });
@@ -429,12 +450,19 @@ export function cancelOrder(orderId, reason) {
   return { ok: true, order };
 }
 
+function attachCashToOpenShift(order) {
+  if (order.payment.method !== 'cash' || order.shiftId) return;
+  const open = getOpenShift();
+  if (open) order.shiftId = open.id;
+}
+
 export function markOrderPaid(orderId, method) {
   const order = getOrder(orderId);
   if (!order) return { ok: false, message: 'Order not found.' };
   order.payment.status = 'paid';
   order.payment.paidAt = nowIso();
   if (method) order.payment.method = method;
+  attachCashToOpenShift(order);
   addAuditEntry('order.payment', `${order.number} marked paid (${order.payment.method})`);
   commit({ type: 'order.paid', orderId: order.id, orderNumber: order.number });
   return { ok: true, order };
@@ -523,7 +551,8 @@ export function saveProduct(data) {
   if (existing) {
     const oldPrice = existing.price;
     Object.assign(existing, data, { price: Number(data.price) || 0 });
-    existing.image = `assets/img/food/${existing.art}.svg`;
+    existing.photoUrl = String(data.photoUrl || '').trim();
+    existing.image = existing.photoUrl || `assets/img/food/${existing.art}.svg`;
     addAuditEntry('product.updated', `${existing.name} updated${oldPrice !== existing.price ? ` — price EGP ${oldPrice} → EGP ${existing.price}` : ''}`);
   } else {
     const newProduct = {
@@ -533,7 +562,8 @@ export function saveProduct(data) {
       description: data.description || '',
       price: Number(data.price) || 0,
       art: data.art || 'kebda',
-      image: data.image || '',
+      photoUrl: String(data.photoUrl || '').trim(),
+      image: '',
       available: data.available !== false,
       archived: false,
       featured: !!data.featured,
@@ -541,7 +571,7 @@ export function saveProduct(data) {
       options: data.options || [],
       createdAt: nowIso(),
     };
-    newProduct.image = `assets/img/food/${newProduct.art}.svg`;
+    newProduct.image = newProduct.photoUrl || `assets/img/food/${newProduct.art}.svg`;
     state.products.push(newProduct);
     addAuditEntry('product.created', `${newProduct.name} added to the menu at EGP ${newProduct.price}`);
   }
@@ -608,6 +638,9 @@ export function saveStaff(data) {
   if (!staff || !can(staff.role, 'settings_view')) {
     return { ok: false, message: 'Only the owner can manage staff accounts.' };
   }
+  if (data.id && data.id === staff.id && (data.role !== 'owner' || data.active === false)) {
+    return { ok: false, message: 'You cannot change your own owner role or disable your own account.' };
+  }
   const phone = normPhone(data.phone);
   if (phone.length < 10) return { ok: false, message: 'Enter a valid phone number.' };
   const duplicate = state.staff.find((s) => normPhone(s.phone) === phone && s.id !== data.id);
@@ -668,10 +701,12 @@ export function saveCoupon(data) {
   if (!code) return { ok: false, message: 'Enter a coupon code.' };
   const duplicate = state.coupons.find((c) => c.code.toUpperCase() === code && c.id !== data.id);
   if (duplicate) return { ok: false, message: 'That coupon code already exists.' };
+  const isPercent = data.type !== 'fixed';
+  const rawValue = Math.max(0, Number(data.value) || 0);
   const payload = {
     code,
-    type: data.type === 'fixed' ? 'fixed' : 'percent',
-    value: Math.max(0, Number(data.value) || 0),
+    type: isPercent ? 'percent' : 'fixed',
+    value: isPercent ? Math.min(100, rawValue) : rawValue,
     minOrder: Math.max(0, Number(data.minOrder) || 0),
     active: data.active !== false,
     expiresAt: data.expiresAt || null,
@@ -710,8 +745,18 @@ export function updateOrderCustomer(orderId, customer) {
   order.customer.name = name;
   order.customer.phone = phone;
   if (order.type === 'delivery') {
+    const previousArea = order.customer.area;
     order.customer.address = String(customer.address || '').trim();
     order.customer.area = String(customer.area || '').trim();
+    if (previousArea !== order.customer.area) {
+      const area = state.restaurant.delivery.areas.find((a) => a.name === order.customer.area);
+      let fee = area?.fee ?? order.deliveryFee;
+      if (state.restaurant.delivery.freeOver > 0 && order.subtotal >= state.restaurant.delivery.freeOver) fee = 0;
+      order.deliveryFee = fee;
+      const taxable = Math.max(0, order.subtotal - (order.discount?.amount || 0)) + fee;
+      order.tax = Math.round(taxable * ((state.restaurant.taxRate || 0) / 100) * 100) / 100;
+      order.total = Math.max(0, Math.round((order.subtotal - (order.discount?.amount || 0) + fee + order.tax) * 100) / 100);
+    }
   }
   addAuditEntry('order.customer_updated', `${order.number}: customer/delivery details corrected`);
   commit({ type: 'order.customer_updated', orderId: order.id, orderNumber: order.number });
@@ -738,7 +783,7 @@ export function customerDirectory() {
     entry.orders += 1;
     if (order.status === 'cancelled') entry.cancelled += 1;
     else {
-      entry.spend += order.total;
+      if (order.payment.status === 'paid') entry.spend += order.total;
       if (order.status === 'completed') entry.completed += 1;
     }
     if (new Date(order.createdAt) > new Date(entry.lastOrderAt)) {
