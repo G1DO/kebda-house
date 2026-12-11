@@ -54,6 +54,7 @@ export function renderPos(root) {
         </div>
         <div class="pos-topbar__actions">
           <button type="button" class="pos-top-btn" data-recent-orders>${icon('receipt', 16)} <span>Recent</span></button>
+          <a href="#/demo" class="pos-top-btn" title="Switch demo role">${icon('users', 16)} <span>Switch</span></a>
           <a href="#/admin" class="pos-top-btn">${icon('grid', 16)} <span>Admin</span></a>
           <div class="pos-user">
             <span class="avatar avatar--${ROLE_META[role]?.tone || 'brick'}">${esc(initials(me?.name || ''))}</span>

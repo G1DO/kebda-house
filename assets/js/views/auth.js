@@ -102,6 +102,7 @@ export function renderLogin(root, { query = {} } = {}) {
               `;
             }).join('')}
           </div>
+          <a href="#/demo" class="auth-demo-link">${icon('users', 14)} Compare all five role views ${icon('arrowRight', 13)}</a>
           <p class="auth-note">${icon('info', 13)} Demo accounts are prefilled for this prototype. Staff data lives in this browser only.</p>
         </div>
         <p class="auth-footer">Restaurant Management System · interactive prototype</p>

@@ -46,6 +46,7 @@ export function customerHeader(active = '') {
           <a href="#/" class="site-nav__visit" data-scroll-link="visit">Visit us</a>
         </nav>
         <div class="site-header__actions">
+          <a href="#/demo" class="staff-link" title="Explore demo roles">${icon('users', 15)}<span>Demo roles</span></a>
           <a href="#/login" class="staff-link" title="Staff portal">${icon('lock', 15)}<span>Staff</span></a>
           <button type="button" class="cart-btn" data-open-cart aria-label="Open cart">
             ${icon('bag', 19)}
@@ -80,6 +81,7 @@ export function customerFooter() {
             <li><a href="#/menu">Full menu</a></li>
             <li><a href="#/track">Track an order</a></li>
             <li><a href="#/" data-scroll-link="visit">Find us</a></li>
+            <li><a href="#/demo">Demo roles & access</a></li>
             <li><a href="#/login">Staff portal</a></li>
           </ul>
         </div>
@@ -201,6 +203,9 @@ export function adminShell({ active = 'dashboard', title = '', subtitle = '', ac
             </div>
           </div>
           <div class="admin-topbar__right">
+            <a href="#/demo" class="admin-role-chip" title="Switch demo user">
+              ${icon('users', 14)} <span>Viewing as ${esc(roleMeta?.label || 'Staff')}</span>
+            </a>
             <span class="admin-date">${icon('calendar', 14)} ${esc(fmtFullDate())}</span>
             <a href="#/admin/orders" class="icon-btn notif-btn" aria-label="New orders" title="${newOrders} new orders">
               ${icon('bell', 19)}

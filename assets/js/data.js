@@ -104,7 +104,7 @@ export const CAP_LABELS = [
   ['reports', 'View financial reports'],
   ['shifts_manage', 'Open, close & reconcile shifts'],
   ['staff_view', 'View staff accounts'],
-  ['settings_view', 'Edit restaurant settings'],
+  ['settings_view', 'Edit settings & manage staff accounts'],
 ];
 
 export function can(role, capability) {

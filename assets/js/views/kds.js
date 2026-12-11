@@ -2,7 +2,7 @@ import { icon } from '../icons.js';
 import {
   getOrders, getRestaurant, currentStaff, setOrderStatus, subscribe,
 } from '../store.js';
-import { can } from '../data.js';
+import { can, ROLE_META } from '../data.js';
 import {
   esc, money, fmtTime, fmtWaiting, minutesSince, isToday,
 } from '../utils.js';
@@ -46,9 +46,11 @@ export function renderKds(root) {
           <strong data-kds-clock>${esc(fmtTime(new Date()))}</strong>
         </div>
         <div class="kds-topbar__actions">
+          <span class="kds-user">${icon('user', 14)} ${esc((me?.name || 'Kitchen staff').split(' ')[0])} · ${esc(ROLE_META[role]?.label || role)}</span>
           <button type="button" class="kds-pill ${soundEnabled ? 'is-on' : ''}" data-sound-toggle>
             ${icon(soundEnabled ? 'volume' : 'volume', 16)} <span data-sound-label>${soundEnabled ? 'Sound on' : 'Sound off'}</span>
           </button>
+          <a href="#/demo" class="kds-pill" title="Switch demo role">${icon('users', 15)} Switch</a>
           ${can(role, 'dashboard') ? `<a href="#/admin" class="kds-pill">${icon('grid', 15)} Admin</a>` : ''}
           <button type="button" class="kds-pill" data-fullscreen>${icon('monitor', 15)} <span>Full screen</span></button>
           <button type="button" class="icon-btn kds-logout" data-logout aria-label="Sign out">${icon('logout', 18)}</button>

@@ -5,9 +5,14 @@ Use this when presenting the prototype to the restaurant owner. Open the live li
 ## Before the customer arrives
 
 1. Open **Settings → Data & backup → Reset demo** so the demo starts clean.
+2. Open the **Demo roles** page (`/#/demo`) so you can show the five user types and jump between them in one click.
 2. Keep the customer website in Tab 1.
 3. Open **Staff login → Owner** in Tab 2, then open the **Kitchen display** link.
 4. Set the kitchen sound on (click the sound pill if needed).
+
+## 0. Show the five user types (30 seconds)
+
+Open the **Demo roles** page. Point out the cards for Customer, Owner, Manager, Cashier and Kitchen, and the permission matrix underneath. Explain that every role shares the same live orders and menu, but sees only the screens and actions allowed for that job. Each card has an "Enter as…" button, so there is no password typing during the demo.
 
 ## 1. The customer experience (60 seconds)
 

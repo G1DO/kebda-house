@@ -7,6 +7,7 @@ import { closeAllOverlays, emptyState, toast } from './ui.js';
 import { cartCount, openCartDrawer } from './cart.js';
 import { renderHome, renderMenu, renderCheckout, renderTrack, renderConfirmation } from './views/customer.js';
 import { renderLogin, areaAllowed } from './views/auth.js';
+import { renderDemoRoles } from './views/demo.js';
 import { renderAdminDashboard } from './views/admin/dashboard.js';
 import { renderAdminOrders } from './views/admin/orders.js';
 import { renderAdminMenu } from './views/admin/menu.js';
@@ -28,6 +29,7 @@ route('/menu', renderMenu, { area: 'customer', title: 'Menu — Kebda House' });
 route('/checkout', renderCheckout, { area: 'customer', title: 'Checkout — Kebda House' });
 route('/track', renderTrack, { area: 'customer', title: 'Track your order — Kebda House' });
 route('/confirmation/:id', renderConfirmation, { area: 'customer', title: 'Order confirmed — Kebda House' });
+route('/demo', renderDemoRoles, { area: 'customer', title: 'Demo roles & access — Kebda House' });
 route('/login', renderLogin, { title: 'Staff sign in — Kebda House' });
 
 route('/admin', renderAdminDashboard, { area: 'admin', cap: 'dashboard', active: 'dashboard', title: 'Overview — Kebda House Admin' });

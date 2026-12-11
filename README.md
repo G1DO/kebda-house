@@ -5,7 +5,10 @@ An interactive, front-end prototype of a complete restaurant management system f
 **Customer website · Admin dashboard · Cashier POS · Kitchen Display · Reports & shifts**
 
 > **Live demo:** [https://g1do.github.io/kebda-house/](https://g1do.github.io/kebda-house/)  
+> **Role explorer (recommended):** [https://g1do.github.io/kebda-house/#/demo](https://g1do.github.io/kebda-house/#/demo)  
 > **Staff demo:** [https://g1do.github.io/kebda-house/#/login](https://g1do.github.io/kebda-house/#/login)
+
+The **Demo roles** page shows all five user types side by side, what each one can access, and a one-click "Enter as…" button for every staff role. It is the easiest way to explain the system in a sales call.
 
 ---
 
@@ -37,6 +40,9 @@ The screenshots below are from the actual prototype.
 
 ### Kitchen display
 ![Kitchen display](docs/screenshots/kds.jpeg)
+
+### Demo roles & permissions
+![Demo roles explorer](docs/screenshots/demo-roles.jpeg)
 
 ### More screens
 
