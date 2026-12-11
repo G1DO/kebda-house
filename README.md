@@ -147,6 +147,12 @@ Deliberately **not included** (per the agreed scope): inventory/recipes/stock de
 - Connect WhatsApp/SMS notifications once a provider and message workflow are chosen.
 - This prototype is a single-branch model by design.
 
+## Verification
+
+The prototype went through two independent review passes: a product audit against the agreed scope and a technical QA review of state, payments, routing, and accessibility. The critical findings were fixed before launch, including paid-only revenue reporting, cash-on-delivery settlement and shift linkage, coupon caps, the kitchen acceptance step, POS delivery minimums and shift ownership, cart price refresh, editable customer/delivery details, stacked-dialog handling, and keyboard access to admin tables.
+
+The final build was exercised in Chromium at desktop (1600×1000) and mobile (390×844) sizes across the customer, admin, POS, kitchen and reports routes with no console errors. See [the demo script](docs/DEMO-SCRIPT.md) for a guided walkthrough.
+
 ## Credits
 
 - Brand, food illustrations, logo and UI: custom SVG and CSS built for this prototype.
