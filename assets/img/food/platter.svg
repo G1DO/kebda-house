@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 360" role="img" aria-label="Mixed grill platter illustration">
+  <circle cx="240" cy="178" r="148" fill="#f2e1c5"/>
+  <ellipse cx="240" cy="274" rx="185" ry="22" fill="#d9bd97" opacity=".5"/>
+  <ellipse cx="240" cy="228" rx="188" ry="112" fill="#e6cdab"/>
+  <ellipse cx="240" cy="221" rx="180" ry="106" fill="#fffaf0"/>
+  <ellipse cx="240" cy="216" rx="154" ry="88" fill="#fbf1df"/>
+  <g>
+    <ellipse cx="178" cy="226" rx="80" ry="42" fill="#f0cc7a"/>
+    <ellipse cx="178" cy="219" rx="80" ry="42" fill="#f6da94"/>
+    <g fill="#eec36a">
+      <ellipse cx="150" cy="210" rx="25" ry="12" transform="rotate(-18 150 210)"/>
+      <ellipse cx="186" cy="232" rx="30" ry="13" transform="rotate(10 186 232)"/>
+      <ellipse cx="209" cy="204" rx="22" ry="11" transform="rotate(-12 209 204)"/>
+    </g>
+    <g fill="#8a5a2b" opacity=".5">
+      <circle cx="140" cy="225" r="2"/><circle cx="176" cy="204" r="2"/><circle cx="201" cy="224" r="2"/><circle cx="160" cy="235" r="2"/>
+    </g>
+  </g>
+  <g transform="rotate(-20 292 204)">
+    <rect x="247" y="200" width="98" height="6" rx="3" fill="#c9a273"/>
+    <g>
+      <rect x="252" y="184" width="30" height="30" rx="7" fill="#6a3523"/>
+      <rect x="288" y="184" width="30" height="30" rx="7" fill="#a9442d"/>
+      <rect x="324" y="184" width="24" height="30" rx="7" fill="#6a3523"/>
+      <rect x="254" y="180" width="24" height="7" rx="3" fill="#865039" opacity=".8"/>
+    </g>
+  </g>
+  <g transform="rotate(18 294 232)">
+    <rect x="244" y="238" width="98" height="6" rx="3" fill="#c9a273"/>
+    <g>
+      <rect x="250" y="222" width="28" height="28" rx="7" fill="#ad472e"/>
+      <rect x="284" y="222" width="28" height="28" rx="7" fill="#6a3523"/>
+      <rect x="318" y="222" width="24" height="28" rx="7" fill="#ad472e"/>
+    </g>
+  </g>
+  <g transform="translate(358 260)">
+    <circle r="34" fill="#f1e2c6"/>
+    <g fill="#6b8a43">
+      <ellipse cx="-10" cy="-4" rx="15" ry="9" transform="rotate(-24 -10 -4)"/>
+      <ellipse cx="10" cy="4" rx="13" ry="8" transform="rotate(18 10 4)"/>
+    </g>
+    <circle cx="-4" cy="8" r="7" fill="#c2412d"/>
+    <circle cx="12" cy="-8" r="6" fill="#d95b3f"/>
+  </g>
+  <g transform="translate(112 285) rotate(-8)">
+    <path d="M0 0c26-14 55-14 82 0-27 13-56 13-82 0Z" fill="#d99a56"/>
+    <path d="M0 0c26 10 55 10 82 0" stroke="#a96b34" stroke-width="3" fill="none" opacity=".6"/>
+  </g>
+  <g fill="none" stroke="#b99a74" stroke-width="5" stroke-linecap="round" opacity=".4">
+    <path d="M178 70c-10-14 10-20 0-34"/>
+    <path d="M248 58c-10-14 10-20 0-34"/>
+    <path d="M318 72c-10-14 10-20 0-34"/>
+  </g>
+  <g fill="#6b8a43">
+    <circle cx="88" cy="150" r="3"/><circle cx="76" cy="168" r="2.4"/><circle cx="397" cy="158" r="2.6"/>
+  </g>
+</svg>

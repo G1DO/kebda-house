@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 360" role="img" aria-label="Mint lemonade illustration">
+  <circle cx="240" cy="178" r="146" fill="#eaf0d6"/>
+  <ellipse cx="240" cy="306" rx="98" ry="13" fill="#cfd6b4" opacity=".7"/>
+  <g transform="rotate(4 240 200)">
+    <path d="M176 116h128l-12 162c-1 14-11 24-24 24h-56c-13 0-23-10-24-24l-12-162Z" fill="#f9f4e6" opacity=".85"/>
+    <path d="M184 146h112l-9 128c-1 11-9 19-20 19h-54c-11 0-19-8-20-19l-9-128Z" fill="#f0c94c"/>
+    <path d="M184 146h112l-2 27H186l-2-27Z" fill="#e5b93a"/>
+    <g fill="#fffdf6" opacity=".55">
+      <rect x="196" y="188" width="30" height="30" rx="7" transform="rotate(12 211 203)"/>
+      <rect x="252" y="211" width="32" height="32" rx="7" transform="rotate(-14 268 227)"/>
+      <rect x="218" y="250" width="26" height="26" rx="6" transform="rotate(7 231 263)"/>
+      <rect x="262" y="163" width="25" height="25" rx="6" transform="rotate(-8 274 175)"/>
+    </g>
+    <g fill="none" stroke="#fffdf6" stroke-width="2" opacity=".6">
+      <rect x="196" y="188" width="30" height="30" rx="7" transform="rotate(12 211 203)"/>
+      <rect x="252" y="211" width="32" height="32" rx="7" transform="rotate(-14 268 227)"/>
+      <rect x="218" y="250" width="26" height="26" rx="6" transform="rotate(7 231 263)"/>
+    </g>
+    <path d="M200 148h80" stroke="#fdf6ea" stroke-width="5" opacity=".7" stroke-linecap="round"/>
+    <path d="M252 104c0-30 0-52 0-66" stroke="#b83a2a" stroke-width="9" stroke-linecap="round"/>
+    <path d="M252 104c0-30 0-52 0-66" stroke="#fdf6ea" stroke-width="3" stroke-dasharray="8 10" stroke-linecap="round"/>
+    <g transform="translate(196 128) rotate(-18)">
+      <circle r="27" fill="#e8c245"/>
+      <circle r="22" fill="#f7e27a"/>
+      <g stroke="#e8c245" stroke-width="3">
+        <path d="M0-20v40M-20 0h40M-14-14l28 28M-14 14l28-28"/>
+      </g>
+    </g>
+    <g fill="#5d7c3d">
+      <ellipse cx="298" cy="132" rx="16" ry="9" transform="rotate(32 298 132)"/>
+      <ellipse cx="315" cy="145" rx="14" ry="8" transform="rotate(8 315 145)"/>
+      <ellipse cx="283" cy="119" rx="13" ry="7" transform="rotate(58 283 119)"/>
+    </g>
+    <g fill="#7d9d58">
+      <ellipse cx="303" cy="127" rx="12" ry="6" transform="rotate(28 303 127)"/>
+      <ellipse cx="308" cy="150" rx="10" ry="5" transform="rotate(-10 308 150)"/>
+    </g>
+    <g fill="#fffdf6" opacity=".5">
+      <circle cx="192" cy="197" r="2.5"/><circle cx="300" cy="235" r="2"/><circle cx="185" cy="259" r="2"/><circle cx="307" cy="283" r="2.4"/>
+    </g>
+  </g>
+  <g fill="none" stroke="#b9c294" stroke-width="4" stroke-linecap="round" opacity=".65">
+    <path d="M160 90c-9-13 9-19 0-32"/>
+    <path d="M328 84c-9-13 9-19 0-32"/>
+  </g>
+  <g fill="#e8c245">
+    <circle cx="102" cy="230" r="3"/><circle cx="120" cy="249" r="2.3"/><circle cx="386" cy="235" r="2.6"/>
+  </g>
+</svg>
