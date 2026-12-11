@@ -696,6 +696,28 @@ export function toggleCoupon(couponId) {
   return { ok: true };
 }
 
+export function updateOrderCustomer(orderId, customer) {
+  const order = getOrder(orderId);
+  if (!order) return { ok: false, message: 'Order not found.' };
+  const staff = currentStaff();
+  const name = String(customer.name || '').trim();
+  const phone = normPhone(customer.phone);
+  if (!name) return { ok: false, message: 'Customer name is required.' };
+  if (phone.length < 10) return { ok: false, message: 'Enter a valid phone number.' };
+  if (order.type === 'delivery' && !String(customer.address || '').trim()) {
+    return { ok: false, message: 'Delivery orders need an address.' };
+  }
+  order.customer.name = name;
+  order.customer.phone = phone;
+  if (order.type === 'delivery') {
+    order.customer.address = String(customer.address || '').trim();
+    order.customer.area = String(customer.area || '').trim();
+  }
+  addAuditEntry('order.customer_updated', `${order.number}: customer/delivery details corrected`);
+  commit({ type: 'order.customer_updated', orderId: order.id, orderNumber: order.number });
+  return { ok: true, order };
+}
+
 export function customerDirectory() {
   const map = new Map();
   state.orders.forEach((order) => {

@@ -1,4 +1,4 @@
-import { icon, logoMark } from '../icons.js';
+import { icon } from '../icons.js';
 import {
   getState, getProducts, getCategories, getRestaurant, currentStaff, getOpenShift, getShiftSummary,
   getOrders, createOrder, quoteOrder, subscribe,
@@ -12,6 +12,7 @@ import {
 } from '../ui.js';
 import { openProductModal } from '../components.js';
 import { openShiftModal } from './admin/common.js';
+import { brandGlyph } from '../layout.js';
 
 export function renderPos(root) {
   document.body.className = 'area-pos';
@@ -43,8 +44,8 @@ export function renderPos(root) {
     <div class="pos-shell">
       <header class="pos-topbar">
         <a href="#/admin" class="pos-brand" aria-label="Back to admin">
-          ${logoMark(36)}
-          <span class="pos-brand__copy"><strong>Kebda House</strong><small>Point of sale</small></span>
+          ${brandGlyph(36)}
+          <span class="pos-brand__copy"><strong>${esc(restaurant.name)}</strong><small>Point of sale</small></span>
           <span class="pos-brand__tag">POS</span>
         </a>
         <div class="pos-topbar__center">
@@ -459,7 +460,12 @@ export function renderPos(root) {
     const shift = getOpenShift();
     if (!shift) {
       toast('Open a cashier shift before charging.', { type: 'info' });
-      openShiftModal({ onOpened: paintShift });
+      openShiftModal({
+        onOpened: () => {
+          paintShift();
+          openChargeModal();
+        },
+      });
       return;
     }
     if (ticket.type === 'delivery') {
@@ -474,6 +480,14 @@ export function renderPos(root) {
     }
     if (ticket.phone && normPhone(ticket.phone).length < 10) {
       toast('Enter a valid phone number.', { type: 'error' });
+      return;
+    }
+    const unavailable = ticket.items.find((item) => {
+      const product = getState().products.find((p) => p.id === item.productId);
+      return !product || product.archived || !product.available;
+    });
+    if (unavailable) {
+      toast(`${unavailable.name} is marked unavailable. Remove it from the ticket first.`, { type: 'error' });
       return;
     }
     const q = quote();

@@ -1,11 +1,11 @@
 import { adminShell } from '../../layout.js';
 import { icon } from '../../icons.js';
 import {
-  getOrders, getOrder, subscribe, setOrderStatus, cancelOrder, markOrderPaid, refundOrder, currentStaff, getState,
+  getOrders, getOrder, subscribe, setOrderStatus, cancelOrder, markOrderPaid, refundOrder, currentStaff, getState, updateOrderCustomer,
 } from '../../store.js';
 import { STATUS, can } from '../../data.js';
 import {
-  esc, money, fmtTime, fmtDateTime, fmtWaiting, fmtPhone, timeAgo, isToday, addDays, startOfDay, sum,
+  esc, money, fmtTime, fmtDateTime, fmtWaiting, fmtPhone, timeAgo, isToday, addDays, startOfDay, sum, minutesSince,
 } from '../../utils.js';
 import {
   statusBadge, paymentBadge, sourceBadge, openPanel, openModal, toast, confirmDialog, printReceipt, optionsSummary, emptyState,
@@ -137,12 +137,14 @@ export function renderAdminOrders(root, { query = {} } = {}) {
     const filtered = getFiltered();
     const allCount = getOrders().length;
     countEl.textContent = `${filtered.length} of ${allCount} orders`;
-    body.innerHTML = filtered.map((order) => `
-      <tr class="row-clickable order-row ${order.status === 'new' ? 'order-row--new' : ''}" data-order-open="${esc(order.id)}">
+    body.innerHTML = filtered.map((order) => {
+      const late = ['new', 'accepted', 'preparing', 'ready', 'out_for_delivery'].includes(order.status) && minutesSince(order.createdAt) >= 15;
+      return `
+      <tr class="row-clickable order-row ${order.status === 'new' ? 'order-row--new' : ''} ${late ? 'order-row--late' : ''}" data-order-open="${esc(order.id)}">
         <td>
           <div class="order-ref">
             <span class="order-ref__number">${esc(order.number)}</span>
-            <span class="order-ref__meta">${esc(fmtTime(order.createdAt))} · ${esc(fmtWaiting(order.createdAt))}</span>
+            <span class="order-ref__meta ${late ? 'is-late' : ''}">${esc(fmtTime(order.createdAt))} · ${esc(fmtWaiting(order.createdAt))}</span>
           </div>
         </td>
         <td>
@@ -158,7 +160,8 @@ export function renderAdminOrders(root, { query = {} } = {}) {
         <td>${statusBadge(order.status)}</td>
         <td class="row-chevron">${icon('chevronRight', 16)}</td>
       </tr>
-    `).join('');
+    `;
+    }).join('');
     if (!filtered.length) {
       empty.innerHTML = emptyState({
         iconName: 'clipboard',
@@ -236,7 +239,7 @@ export function renderAdminOrders(root, { query = {} } = {}) {
 
   const unsubscribe = subscribe((meta) => {
     if (!meta) return;
-    if (['order.created', 'order.status', 'order.cancelled', 'order.paid', 'order.refunded', 'sync', 'demo.reset'].includes(meta.type)) {
+    if (['order.created', 'order.status', 'order.cancelled', 'order.paid', 'order.refunded', 'order.customer_updated', 'sync', 'demo.reset'].includes(meta.type)) {
       paint();
       refreshChips();
     }
@@ -341,7 +344,7 @@ function drawerBody(order, role) {
         </section>
 
         <section class="detail-block">
-          <h4>${icon('user', 15)} Customer</h4>
+          <h4>${icon('user', 15)} Customer ${canManage && !['completed', 'cancelled'].includes(order.status) ? `<button type="button" class="link-btn link-btn--muted" data-edit-customer>${icon('edit', 12)} Edit</button>` : ''}</h4>
           <div class="detail-customer">
             <strong>${esc(order.customer.name || 'Guest')}</strong>
             <a href="tel:${esc(order.customer.phone)}">${icon('phone', 14)} ${esc(fmtPhone(order.customer.phone) || 'No phone')}</a>
@@ -414,17 +417,21 @@ export function openOrderDrawer(orderId) {
           return;
         }
         body.innerHTML = drawerBody(fresh, role);
-        overlay.querySelector('#panel-title').textContent = `Order ${fresh.number}`;
+        overlay.querySelector('.panel__head h2').textContent = `Order ${fresh.number}`;
       };
       unsub = subscribe((meta) => {
         if (!meta) return;
-        if (['sync', 'order.status', 'order.cancelled', 'order.paid', 'order.refunded', 'demo.reset'].includes(meta.type)) repaint();
+        if (['sync', 'order.status', 'order.cancelled', 'order.paid', 'order.refunded', 'order.customer_updated', 'demo.reset'].includes(meta.type)) repaint();
       });
       body.addEventListener('click', (event) => {
         const print = event.target.closest('[data-print-order]');
         if (print) {
           const order = getOrder(print.dataset.printOrder);
           if (order) printReceipt(order);
+          return;
+        }
+        if (event.target.closest('[data-edit-customer]')) {
+          openEditCustomerModal(orderId);
           return;
         }
         const nextBtn = event.target.closest('[data-next-status]');
@@ -466,8 +473,56 @@ export function openOrderDrawer(orderId) {
   return panel;
 }
 
-export function openCancelModal(orderId) {
+export function openEditCustomerModal(orderId) {
   const order = getOrder(orderId);
+  if (!order) return;
+  const areas = getState().restaurant.delivery.areas;
+  openModal({
+    title: `Edit customer · ${order.number}`,
+    subtitle: 'Correct the name, phone or delivery details before the order goes out.',
+    size: 'sm',
+    iconName: 'edit',
+    body: `
+      <form class="stack-form" data-customer-edit-form>
+        <label class="field"><span>Customer name</span><input class="input" name="name" value="${esc(order.customer.name)}" required></label>
+        <label class="field"><span>Phone</span><input class="input" type="tel" name="phone" value="${esc(order.customer.phone)}" required></label>
+        ${order.type === 'delivery' ? `
+          <label class="field"><span>Delivery address</span><input class="input" name="address" value="${esc(order.customer.address)}" required></label>
+          <label class="field"><span>Area</span>
+            <select class="input" name="area">
+              ${areas.map((a) => `<option value="${esc(a.name)}" ${order.customer.area === a.name ? 'selected' : ''}>${esc(a.name)} — ${money(a.fee)}</option>`).join('')}
+            </select>
+          </label>
+        ` : ''}
+        <div class="modal-actions">
+          <button type="button" class="btn btn--ghost" data-close>Cancel</button>
+          <button type="submit" class="btn btn--primary">Save details</button>
+        </div>
+      </form>
+    `,
+    onMount(overlay, closeModal) {
+      overlay.querySelector('[data-close]').addEventListener('click', closeModal);
+      overlay.querySelector('[data-customer-edit-form]').addEventListener('submit', (event) => {
+        event.preventDefault();
+        const data = new FormData(event.target);
+        const result = updateOrderCustomer(orderId, {
+          name: data.get('name'),
+          phone: data.get('phone'),
+          address: data.get('address'),
+          area: data.get('area'),
+        });
+        if (!result.ok) {
+          toast(result.message, { type: 'error' });
+          return;
+        }
+        toast('Customer details updated.', { type: 'success' });
+        closeModal();
+      });
+    },
+  });
+}
+
+export function openCancelModal(orderId) {  const order = getOrder(orderId);
   if (!order) return;
   const { close } = openModal({
     title: `Cancel ${order.number}?`,

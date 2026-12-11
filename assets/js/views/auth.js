@@ -1,4 +1,5 @@
-import { logoMark, icon } from '../icons.js';
+import { brandGlyph } from '../layout.js';
+import { icon } from '../icons.js';
 import { getRestaurant, login, currentStaff } from '../store.js';
 import { ROLE_META, can } from '../data.js';
 import { esc, fmtPhone, greeting } from '../utils.js';
@@ -36,7 +37,7 @@ export function renderLogin(root, { query = {} } = {}) {
   root.innerHTML = `
     <div class="auth-page">
       <section class="auth-visual">
-        <a class="auth-brand brand-link" href="#/">${logoMark(40)}<span class="brand__text brand__text--light"><strong>Kebda House</strong><small>Restaurant operations</small></span></a>
+        <a class="auth-brand brand-link" href="#/">${brandGlyph(40)}<span class="brand__text brand__text--light"><strong>${esc(restaurant.name)}</strong><small>Restaurant operations</small></span></a>
         <div class="auth-visual__art">
           <span class="auth-visual__ring"></span>
           <img src="assets/img/food/platter.svg" alt="Mixed grill platter illustration">
@@ -54,7 +55,7 @@ export function renderLogin(root, { query = {} } = {}) {
           </ul>
         </div>
         <div class="auth-visual__foot">
-          <span>© ${new Date().getFullYear()} Kebda House</span>
+          <span>© ${new Date().getFullYear()} ${esc(restaurant.name)}</span>
           <a href="#/">Back to the website ${icon('arrowRight', 14)}</a>
         </div>
       </section>

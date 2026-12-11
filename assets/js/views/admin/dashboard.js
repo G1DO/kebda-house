@@ -231,7 +231,7 @@ export function renderAdminDashboard(root) {
   paint();
   const unsubscribe = subscribe((meta) => {
     if (!meta) return;
-    if (['order.created', 'order.status', 'order.cancelled', 'sync', 'demo.reset', 'order.paid', 'order.refunded', 'shift.opened', 'shift.closed', 'shift.movement'].includes(meta.type)) {
+    if (['order.created', 'order.status', 'order.cancelled', 'sync', 'demo.reset', 'order.paid', 'order.refunded', 'order.customer_updated', 'shift.opened', 'shift.closed', 'shift.movement'].includes(meta.type)) {
       paint();
     }
   });

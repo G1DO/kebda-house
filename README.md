@@ -38,6 +38,20 @@ The screenshots below are from the actual prototype.
 ### Kitchen display
 ![Kitchen display](docs/screenshots/kds.jpeg)
 
+### More screens
+
+| Menu & customisation | Checkout | Order tracking |
+| --- | --- | --- |
+| ![Menu](docs/screenshots/menu.jpeg) | ![Checkout](docs/screenshots/checkout.jpeg) | ![Order tracking](docs/screenshots/track.jpeg) |
+
+| Admin orders | Shifts & cash | Reports |
+| --- | --- | --- |
+| ![Admin orders](docs/screenshots/admin-orders.jpeg) | ![Shifts and cash](docs/screenshots/admin-shifts.jpeg) | ![Reports](docs/screenshots/admin-reports.jpeg) |
+
+| Staff & permissions | Settings | Mobile |
+| --- | --- | --- |
+| ![Staff and permissions](docs/screenshots/admin-staff.jpeg) | ![Settings](docs/screenshots/admin-settings.jpeg) | ![Mobile website](docs/screenshots/mobile-home.jpeg) |
+
 More screenshots are in [`docs/screenshots`](docs/screenshots).
 
 ---

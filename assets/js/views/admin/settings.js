@@ -27,6 +27,7 @@ export function renderAdminSettings(root) {
             <label class="field"><span>Restaurant name</span><input class="input" name="name" value="${esc(restaurant.name)}" required></label>
             <label class="field"><span>Tagline</span><input class="input" name="tagline" value="${esc(restaurant.tagline)}"></label>
             <label class="field field--full"><span>Short description</span><textarea class="input" name="description" rows="2" maxlength="220">${esc(restaurant.description)}</textarea></label>
+            <label class="field field--full"><span>Logo image URL <small>(optional — leave blank for the default mark)</small></span><input class="input" name="logoUrl" value="${esc(restaurant.logoUrl || '')}" placeholder="https://…/logo.png"></label>
             <label class="field"><span>Phone</span><input class="input" name="phone" value="${esc(restaurant.phone)}"></label>
             <label class="field"><span>WhatsApp number</span><input class="input" name="whatsapp" value="${esc(restaurant.whatsapp)}" placeholder="201000000000"></label>
             <label class="field field--full"><span>Address</span><input class="input" name="address" value="${esc(restaurant.address)}"></label>
@@ -224,6 +225,7 @@ export function renderAdminSettings(root) {
       name,
       tagline: String(data.get('tagline') || ''),
       description: String(data.get('description') || ''),
+      logoUrl: String(data.get('logoUrl') || '').trim(),
       phone: String(data.get('phone') || ''),
       whatsapp: String(data.get('whatsapp') || '').replace(/\D/g, ''),
       address: String(data.get('address') || ''),

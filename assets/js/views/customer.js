@@ -69,7 +69,9 @@ export function renderHome(root, { query = {} } = {}) {
           <div class="hero__sunburst"></div>
           <img class="hero__dish" src="assets/img/food/kebda.svg" alt="Kebda sandwich with tahini and pickles">
           <span class="hero-sticker hero-sticker--since"><span>Since</span><strong>1998</strong><span>Cairo</span></span>
-          <span class="hero-sticker hero-sticker--free">${icon('bike', 15)}<span>Free delivery<br><strong>over EGP 300</strong></span></span>
+          ${restaurant.delivery.freeOver ? `
+            <span class="hero-sticker hero-sticker--free">${icon('bike', 15)}<span>Free delivery<br><strong>over ${money(restaurant.delivery.freeOver)}</strong></span></span>
+          ` : ''}
           <div class="hero-card">
             <div class="hero-card__art"><img src="${esc(bestSeller?.image || 'assets/img/food/kebda.svg')}" alt=""></div>
             <div>
@@ -231,8 +233,8 @@ export function renderHome(root, { query = {} } = {}) {
           </div>
           <div class="visit__mini-cards">
             <div>${icon('bag', 18)}<strong>Pickup</strong><span>Ready in 15–20 min</span></div>
-            <div>${icon('bike', 18)}<strong>Delivery</strong><span>${esc(restaurant.delivery.eta)} · from EGP 20</span></div>
-            <div>${icon('calendar', 18)}<strong>Open daily</strong><span>12 PM – 2 AM</span></div>
+            <div>${icon('bike', 18)}<strong>Delivery</strong><span>${esc(restaurant.delivery.eta)} · from ${money(Math.min(...restaurant.delivery.areas.map((a) => a.fee)))}</span></div>
+            <div>${icon('calendar', 18)}<strong>Open daily</strong><span>${esc(restaurant.hours)}</span></div>
           </div>
         </div>
       </div>
@@ -599,8 +601,15 @@ export function renderCheckout(root, { query = {} } = {}) {
       ? `Free over ${money(restaurant.delivery.freeOver)}`
       : '';
     if (appliedCoupon) {
-      couponMessage.className = 'coupon-message coupon-message--ok';
-      couponMessage.innerHTML = `${icon('checkCircle', 13)} <span>${esc(appliedCoupon.code)} applied — saving ${money(q.discount?.amount || 0)}</span> <button type="button" class="link-btn" data-remove-coupon>Remove</button>`;
+      if (!q.discount) {
+        appliedCoupon = null;
+        couponInput.value = '';
+        couponMessage.className = 'coupon-message coupon-message--error';
+        couponMessage.textContent = 'That coupon no longer applies to this cart.';
+      } else {
+        couponMessage.className = 'coupon-message coupon-message--ok';
+        couponMessage.innerHTML = `${icon('checkCircle', 13)} <span>${esc(appliedCoupon.code)} applied — saving ${money(q.discount.amount)}</span> <button type="button" class="link-btn" data-remove-coupon>Remove</button>`;
+      }
     }
     cashLabel.textContent = orderType === 'delivery' ? 'Pay the driver on delivery' : 'Pay when you pick up';
   }
@@ -696,6 +705,14 @@ export function renderCheckout(root, { query = {} } = {}) {
     }
     if (!restaurant.isOpen) {
       toast('The kitchen is currently closed.', { type: 'error' });
+      return;
+    }
+    const unavailable = currentCart().items.find((item) => {
+      const product = getState().products.find((p) => p.id === item.productId);
+      return !product || product.archived || !product.available;
+    });
+    if (unavailable) {
+      toast(`${unavailable.name} is no longer available. Please remove it from your cart.`, { type: 'error' });
       return;
     }
     const q = quote();
@@ -1025,7 +1042,7 @@ function getOrderSafe(value) {
 function subscribeTrack(orderId, cb) {
   return subscribe((meta) => {
     if (!meta) return;
-    if (!['sync', 'order.status', 'order.cancelled', 'order.paid', 'order.refunded'].includes(meta.type)) return;
+    if (!['sync', 'order.status', 'order.cancelled', 'order.paid', 'order.refunded', 'order.customer_updated'].includes(meta.type)) return;
     cb(getOrder(orderId));
   });
 }

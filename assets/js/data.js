@@ -90,7 +90,7 @@ export const CAPABILITIES = {
     'dashboard', 'orders', 'orders_manage', 'menu', 'menu_edit', 'customers', 'staff_view',
     'shifts', 'shifts_manage', 'reports', 'pos', 'kds', 'discounts', 'refunds', 'cancel', 'print',
   ],
-  cashier: ['dashboard', 'orders', 'shifts', 'pos', 'print', 'discounts', 'cancel'],
+  cashier: ['dashboard', 'orders', 'shifts', 'pos', 'print', 'discounts'],
   kitchen: ['kds'],
 };
 
@@ -307,6 +307,7 @@ function buildSeed() {
     name: 'Kebda House',
     nameAr: 'بيت الكبدة',
     tagline: 'Egyptian street kitchen',
+    logoUrl: '',
     description: 'Slow-grilled kebda, smoky sausage and crisp hawawshi — the Cairo street classics, made fresh every day.',
     phone: '+20 100 555 0180',
     whatsapp: '201005550180',

@@ -212,6 +212,13 @@ ol {
   flex: 0 0 auto;
 }
 
+.brand-glyph {
+  border-radius: 28%;
+  object-fit: cover;
+  flex: 0 0 auto;
+  background: var(--brick);
+}
+
 .logo-mark svg {
   border-radius: 28%;
 }
@@ -5527,6 +5534,15 @@ select.input {
   color: var(--brick);
 }
 
+.order-row--late td:first-child {
+  box-shadow: inset 3px 0 0 var(--brick);
+}
+
+.order-ref__meta.is-late {
+  color: var(--brick);
+  font-weight: 700;
+}
+
 .customer-cell {
   display: flex;
   align-items: center;
@@ -5694,6 +5710,13 @@ select.input {
   letter-spacing: 0.08em;
   color: var(--muted);
   margin-bottom: 10px;
+}
+
+.detail-block h4 .link-btn {
+  margin-left: auto;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 10px;
 }
 
 .detail-items {
@@ -8809,6 +8832,11 @@ select.input {
   box-shadow: var(--shadow-lg);
   animation: modalIn 0.24s var(--ease);
   overflow: hidden;
+}
+
+.modal:focus,
+.panel:focus {
+  outline: none;
 }
 
 .modal--sm {

@@ -38,7 +38,7 @@ route('/admin/shifts', renderAdminShifts, { area: 'admin', cap: 'shifts', active
 route('/admin/reports', renderAdminReports, { area: 'admin', cap: 'reports', active: 'reports', title: 'Reports — Kebda House Admin' });
 route('/admin/customers', renderAdminCustomers, { area: 'admin', cap: 'customers', active: 'customers', title: 'Customers — Kebda House Admin' });
 route('/admin/settings', renderAdminSettings, { area: 'admin', cap: 'settings_view', active: 'settings', title: 'Settings — Kebda House Admin' });
-route('/admin/activity', renderAdminActivity, { area: 'admin', cap: 'dashboard', active: 'activity', title: 'Activity log — Kebda House Admin' });
+route('/admin/activity', renderAdminActivity, { area: 'admin', cap: 'reports', active: 'activity', title: 'Activity log — Kebda House Admin' });
 
 route('/pos', renderPos, { area: 'pos', cap: 'pos', title: 'POS — Kebda House' });
 route('/kds', renderKds, { area: 'kds', cap: 'kds', title: 'Kitchen Display — Kebda House' });
@@ -139,7 +139,10 @@ function handleRoute(resolved) {
 
   try {
     document.body.className = `area-${entry.meta.area || 'customer'}`;
-    const result = entry.view(app, { params, query, path });
+    const viewRoot = document.createElement('div');
+    viewRoot.id = 'view-root';
+    app.replaceChildren(viewRoot);
+    const result = entry.view(viewRoot, { params, query, path });
     cleanup = typeof result === 'function' ? result : null;
     document.title = entry.meta.title || 'Kebda House';
     window.scrollTo(0, 0);

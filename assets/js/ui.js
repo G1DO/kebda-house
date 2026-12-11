@@ -32,21 +32,57 @@ function syncScrollLock() {
   document.body.classList.toggle('no-scroll', hasOverlay);
 }
 
+function focusableElements(container) {
+  return [...container.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+    .filter((el) => el.offsetParent !== null || el === document.activeElement);
+}
+
+function trapFocus(event, container) {
+  if (event.key !== 'Tab') return;
+  const items = focusableElements(container);
+  if (!items.length) {
+    event.preventDefault();
+    container.focus();
+    return;
+  }
+  const first = items[0];
+  const last = items[items.length - 1];
+  if (document.activeElement === container) {
+    event.preventDefault();
+    (event.shiftKey ? last : first).focus();
+    return;
+  }
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
+let overlaySeq = 0;
+
 export function closeAllOverlays() {
-  document.querySelectorAll('.overlay').forEach((el) => el.remove());
+  document.querySelectorAll('.overlay').forEach((el) => {
+    if (typeof el._close === 'function') el._close();
+    else el.remove();
+  });
   syncScrollLock();
 }
 
 export function openModal({ title, subtitle = '', body = '', footer = '', size = 'md', onMount, onClose, closeOnBackdrop = true, iconName = '' }) {
+  const previouslyFocused = document.activeElement;
+  const titleId = `modal-title-${++overlaySeq}`;
   const overlay = document.createElement('div');
   overlay.className = 'overlay';
   overlay.innerHTML = `
-    <div class="modal modal--${size}" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal modal--${size}" role="dialog" aria-modal="true" aria-labelledby="${titleId}" tabindex="-1">
       <header class="modal__head">
         <div class="modal__heading">
           ${iconName ? `<span class="modal__icon">${icon(iconName, 22)}</span>` : ''}
           <div>
-            <h2 id="modal-title">${esc(title)}</h2>
+            <h2 id="${titleId}">${esc(title)}</h2>
             ${subtitle ? `<p>${esc(subtitle)}</p>` : ''}
           </div>
         </div>
@@ -58,8 +94,13 @@ export function openModal({ title, subtitle = '', body = '', footer = '', size =
   `;
   document.getElementById('overlays').appendChild(overlay);
   syncScrollLock();
+  const modalEl = overlay.querySelector('.modal');
+  requestAnimationFrame(() => modalEl.focus({ preventScroll: true }));
 
+  let closed = false;
   const close = () => {
+    if (closed) return;
+    closed = true;
     overlay.classList.add('overlay--closing');
     setTimeout(() => {
       overlay.remove();
@@ -67,10 +108,15 @@ export function openModal({ title, subtitle = '', body = '', footer = '', size =
     }, 160);
     document.removeEventListener('keydown', onKey);
     if (onClose) onClose();
+    if (previouslyFocused && typeof previouslyFocused.focus === 'function' && document.contains(previouslyFocused)) {
+      requestAnimationFrame(() => previouslyFocused.focus({ preventScroll: true }));
+    }
   };
   const onKey = (event) => {
     if (event.key === 'Escape') close();
+    else trapFocus(event, modalEl);
   };
+  overlay._close = close;
   document.addEventListener('keydown', onKey);
   overlay.querySelector('.modal__close').addEventListener('click', close);
   if (closeOnBackdrop) {
@@ -83,14 +129,16 @@ export function openModal({ title, subtitle = '', body = '', footer = '', size =
 }
 
 export function openPanel({ title, body = '', footer = '', iconName = '', width = 'md', onMount, onClose }) {
+  const previouslyFocused = document.activeElement;
+  const titleId = `panel-title-${++overlaySeq}`;
   const overlay = document.createElement('div');
   overlay.className = 'overlay overlay--panel';
   overlay.innerHTML = `
-    <aside class="panel panel--${width}" role="dialog" aria-modal="true" aria-labelledby="panel-title">
+    <aside class="panel panel--${width}" role="dialog" aria-modal="true" aria-labelledby="${titleId}" tabindex="-1">
       <header class="panel__head">
         <div class="panel__heading">
           ${iconName ? `<span class="panel__icon">${icon(iconName, 20)}</span>` : ''}
-          <h2 id="panel-title">${esc(title)}</h2>
+          <h2 id="${titleId}">${esc(title)}</h2>
         </div>
         <button type="button" class="icon-btn panel__close" aria-label="Close">${icon('x', 18)}</button>
       </header>
@@ -100,9 +148,15 @@ export function openPanel({ title, body = '', footer = '', iconName = '', width 
   `;
   document.getElementById('overlays').appendChild(overlay);
   syncScrollLock();
-  requestAnimationFrame(() => overlay.classList.add('overlay--visible'));
+  requestAnimationFrame(() => {
+    overlay.classList.add('overlay--visible');
+    overlay.querySelector('.panel').focus({ preventScroll: true });
+  });
 
+  let closed = false;
   const close = () => {
+    if (closed) return;
+    closed = true;
     overlay.classList.remove('overlay--visible');
     setTimeout(() => {
       overlay.remove();
@@ -110,10 +164,15 @@ export function openPanel({ title, body = '', footer = '', iconName = '', width 
     }, 180);
     document.removeEventListener('keydown', onKey);
     if (onClose) onClose();
+    if (previouslyFocused && typeof previouslyFocused.focus === 'function' && document.contains(previouslyFocused)) {
+      requestAnimationFrame(() => previouslyFocused.focus({ preventScroll: true }));
+    }
   };
   const onKey = (event) => {
     if (event.key === 'Escape') close();
+    else trapFocus(event, overlay.querySelector('.panel'));
   };
+  overlay._close = close;
   document.addEventListener('keydown', onKey);
   overlay.querySelector('.panel__close').addEventListener('click', close);
   overlay.addEventListener('mousedown', (event) => {
@@ -231,7 +290,7 @@ export function printReceipt(order) {
   </style></head>
   <body>
     <div class="brand">
-      <h1>KEBDA HOUSE</h1>
+      <h1>${esc((restaurant.name || 'Kebda House').toUpperCase())}</h1>
       <p>${esc(restaurant.tagline)}</p>
       <p>${esc(restaurant.address)}</p>
       <p>${esc(restaurant.phone)}</p>

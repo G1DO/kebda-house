@@ -4,13 +4,22 @@ import { cartCount } from './cart.js';
 import { esc, fmtFullDate, initials } from './utils.js';
 import { ROLE_META, can } from './data.js';
 
+export function brandGlyph(size = 42) {
+  const restaurant = getRestaurant();
+  if (restaurant.logoUrl) {
+    return `<img class="brand-glyph" src="${esc(restaurant.logoUrl)}" width="${size}" height="${size}" alt="" onerror="this.remove()">`;
+  }
+  return logoMark(size);
+}
+
 export function brandLockup({ small = false } = {}) {
+  const restaurant = getRestaurant();
   return `
     <span class="brand ${small ? 'brand--sm' : ''}">
-      ${logoMark(small ? 34 : 42)}
+      ${brandGlyph(small ? 34 : 42)}
       <span class="brand__text">
-        <strong>Kebda House</strong>
-        <small>Egyptian street kitchen</small>
+        <strong>${esc(restaurant.name)}</strong>
+        <small>${esc(restaurant.tagline)}</small>
       </span>
     </span>
   `;
@@ -92,7 +101,7 @@ export function customerFooter() {
         </div>
       </div>
       <div class="container site-footer__bottom">
-        <span>© ${new Date().getFullYear()} Kebda House. All rights reserved.</span>
+        <span>© ${new Date().getFullYear()} ${esc(restaurant.name)}. All rights reserved.</span>
         <span class="prototype-note">Interactive prototype · demo data is stored in your browser</span>
       </div>
     </footer>
@@ -123,7 +132,7 @@ const ADMIN_NAV = [
     items: [
       { key: 'staff', href: '#/admin/staff', label: 'Staff & roles', icon: 'shield', cap: 'staff_view' },
       { key: 'settings', href: '#/admin/settings', label: 'Settings', icon: 'settings', cap: 'settings_view' },
-      { key: 'activity', href: '#/admin/activity', label: 'Activity log', icon: 'list', cap: 'dashboard' },
+      { key: 'activity', href: '#/admin/activity', label: 'Activity log', icon: 'list', cap: 'reports' },
     ],
   },
 ];

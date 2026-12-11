@@ -1,4 +1,4 @@
-import { logoMark, icon } from '../icons.js';
+import { icon } from '../icons.js';
 import {
   getOrders, getRestaurant, currentStaff, setOrderStatus, subscribe,
 } from '../store.js';
@@ -7,6 +7,7 @@ import {
   esc, money, fmtTime, fmtWaiting, minutesSince, isToday,
 } from '../utils.js';
 import { toast, sourceBadge, statusBadge } from '../ui.js';
+import { brandGlyph } from '../layout.js';
 
 const SOUND_KEY = 'kebda_kds_sound_v1';
 
@@ -37,8 +38,8 @@ export function renderKds(root) {
     <div class="kds-shell">
       <header class="kds-topbar">
         <div class="kds-brand">
-          ${logoMark(38)}
-          <div><strong>Kebda House</strong><span>Kitchen display · shared station</span></div>
+          ${brandGlyph(38)}
+          <div><strong>${esc(restaurant.name)}</strong><span>Kitchen display · shared station</span></div>
         </div>
         <div class="kds-topbar__clock">
           <span data-kds-date>${esc(new Intl.DateTimeFormat('en-EG', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date()))}</span>
@@ -210,9 +211,11 @@ export function renderKds(root) {
     }
     const bump = event.target.closest('[data-kds-bump]');
     if (bump) {
-      const result = setOrderStatus(bump.dataset.kdsBump, 'completed');
+      const order = getOrders().find((o) => o.id === bump.dataset.kdsBump);
+      const nextStatus = order?.type === 'delivery' ? 'out_for_delivery' : 'completed';
+      const result = setOrderStatus(bump.dataset.kdsBump, nextStatus);
       if (!result.ok) toast(result.message, { type: 'error' });
-      else toast(`${result.order.number} handed off.`, { type: 'success' });
+      else toast(`${result.order.number} ${nextStatus === 'out_for_delivery' ? 'handed to the driver' : 'completed'}.`, { type: 'success' });
       return;
     }
     if (event.target.closest('[data-sound-toggle]')) {
