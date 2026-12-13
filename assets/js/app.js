@@ -1,7 +1,8 @@
 import { route, startRouter, navigate, resolveRoute } from './router.js';
-import { currentStaff, subscribe, logout } from './store.js';
-import { can } from './data.js';
+import { currentStaff, subscribe, logout, addErrorRecord, getRestaurant } from './store.js';
+import { can, ROLE_META } from './data.js';
 import { icon } from './icons.js';
+import { initLang, isArabic, toggleLang, tt, labelOf } from './i18n.js';
 import { adminShell, customerHeader, customerFooter, lockedContent } from './layout.js';
 import { closeAllOverlays, emptyState, toast } from './ui.js';
 import { cartCount, openCartDrawer } from './cart.js';
@@ -11,6 +12,7 @@ import { renderDemoRoles } from './views/demo.js';
 import { renderAdminDashboard } from './views/admin/dashboard.js';
 import { renderAdminOrders } from './views/admin/orders.js';
 import { renderAdminMenu } from './views/admin/menu.js';
+import { renderAdminOffers } from './views/admin/offers.js';
 import { renderAdminStaff } from './views/admin/staff.js';
 import { renderAdminShifts } from './views/admin/shifts.js';
 import { renderAdminReports } from './views/admin/reports.js';
@@ -24,26 +26,27 @@ const app = document.getElementById('app');
 let cleanup = null;
 let pendingScroll = null;
 
-route('/', renderHome, { area: 'customer', title: 'Kebda House — Egyptian Street Kitchen' });
-route('/menu', renderMenu, { area: 'customer', title: 'Menu — Kebda House' });
-route('/checkout', renderCheckout, { area: 'customer', title: 'Checkout — Kebda House' });
-route('/track', renderTrack, { area: 'customer', title: 'Track your order — Kebda House' });
-route('/confirmation/:id', renderConfirmation, { area: 'customer', title: 'Order confirmed — Kebda House' });
-route('/demo', renderDemoRoles, { area: 'customer', title: 'Demo roles & access — Kebda House' });
-route('/login', renderLogin, { title: 'Staff sign in — Kebda House' });
+route('/', renderHome, { area: 'customer', title: 'Kebda House — Egyptian Street Kitchen', titleAr: 'بيت الكبدة — مطبخ الشارع المصري' });
+route('/menu', renderMenu, { area: 'customer', title: 'Menu — Kebda House', titleAr: 'المنيو — بيت الكبدة' });
+route('/checkout', renderCheckout, { area: 'customer', title: 'Checkout — Kebda House', titleAr: 'إتمام الطلب — بيت الكبدة' });
+route('/track', renderTrack, { area: 'customer', title: 'Track your order — Kebda House', titleAr: 'تتبع طلبك — بيت الكبدة' });
+route('/confirmation/:id', renderConfirmation, { area: 'customer', title: 'Order confirmed — Kebda House', titleAr: 'تم تأكيد الطلب — بيت الكبدة' });
+route('/demo', renderDemoRoles, { area: 'customer', title: 'Demo roles & access — Kebda House', titleAr: 'أدوار العرض والمميزات — بيت الكبدة' });
+route('/login', renderLogin, { title: 'Staff sign in — Kebda House', titleAr: 'دخول الموظفين — بيت الكبدة' });
 
-route('/admin', renderAdminDashboard, { area: 'admin', cap: 'dashboard', active: 'dashboard', title: 'Overview — Kebda House Admin' });
-route('/admin/orders', renderAdminOrders, { area: 'admin', cap: 'orders', active: 'orders', title: 'Orders — Kebda House Admin' });
-route('/admin/menu', renderAdminMenu, { area: 'admin', cap: 'menu', active: 'menu', title: 'Menu — Kebda House Admin' });
-route('/admin/staff', renderAdminStaff, { area: 'admin', cap: 'staff_view', active: 'staff', title: 'Staff & roles — Kebda House Admin' });
-route('/admin/shifts', renderAdminShifts, { area: 'admin', cap: 'shifts', active: 'shifts', title: 'Shifts & cash — Kebda House Admin' });
-route('/admin/reports', renderAdminReports, { area: 'admin', cap: 'reports', active: 'reports', title: 'Reports — Kebda House Admin' });
-route('/admin/customers', renderAdminCustomers, { area: 'admin', cap: 'customers', active: 'customers', title: 'Customers — Kebda House Admin' });
-route('/admin/settings', renderAdminSettings, { area: 'admin', cap: 'settings_view', active: 'settings', title: 'Settings — Kebda House Admin' });
-route('/admin/activity', renderAdminActivity, { area: 'admin', cap: 'reports', active: 'activity', title: 'Activity log — Kebda House Admin' });
+route('/admin', renderAdminDashboard, { area: 'admin', cap: 'dashboard', active: 'dashboard', title: 'Overview — Kebda House Admin', titleAr: 'نظرة عامة — إدارة بيت الكبدة' });
+route('/admin/orders', renderAdminOrders, { area: 'admin', cap: 'orders', active: 'orders', title: 'Orders — Kebda House Admin', titleAr: 'الطلبات — إدارة بيت الكبدة' });
+route('/admin/menu', renderAdminMenu, { area: 'admin', cap: 'menu', active: 'menu', title: 'Menu — Kebda House Admin', titleAr: 'المنيو — إدارة بيت الكبدة' });
+route('/admin/offers', renderAdminOffers, { area: 'admin', cap: 'menu', active: 'offers', title: 'Offers & coupons — Kebda House Admin', titleAr: 'العروض والكوبونات — إدارة بيت الكبدة' });
+route('/admin/staff', renderAdminStaff, { area: 'admin', cap: 'staff_view', active: 'staff', title: 'Staff & roles — Kebda House Admin', titleAr: 'الموظفون والصلاحيات — إدارة بيت الكبدة' });
+route('/admin/shifts', renderAdminShifts, { area: 'admin', cap: 'shifts', active: 'shifts', title: 'Shifts & cash — Kebda House Admin', titleAr: 'الورديات والنقدية — إدارة بيت الكبدة' });
+route('/admin/reports', renderAdminReports, { area: 'admin', cap: 'reports', active: 'reports', title: 'Reports — Kebda House Admin', titleAr: 'التقارير — إدارة بيت الكبدة' });
+route('/admin/customers', renderAdminCustomers, { area: 'admin', cap: 'customers', active: 'customers', title: 'Customers — Kebda House Admin', titleAr: 'العملاء — إدارة بيت الكبدة' });
+route('/admin/settings', renderAdminSettings, { area: 'admin', cap: 'settings_view', active: 'settings', title: 'Settings — Kebda House Admin', titleAr: 'الإعدادات — إدارة بيت الكبدة' });
+route('/admin/activity', renderAdminActivity, { area: 'admin', cap: 'reports', active: 'activity', title: 'Activity log — Kebda House Admin', titleAr: 'سجل النشاط — إدارة بيت الكبدة' });
 
-route('/pos', renderPos, { area: 'pos', cap: 'pos', title: 'POS — Kebda House' });
-route('/kds', renderKds, { area: 'kds', cap: 'kds', title: 'Kitchen Display — Kebda House' });
+route('/pos', renderPos, { area: 'pos', cap: 'pos', title: 'POS — Kebda House', titleAr: 'الكاشير — بيت الكبدة' });
+route('/kds', renderKds, { area: 'kds', cap: 'kds', title: 'Kitchen Display — Kebda House', titleAr: 'شاشة المطبخ — بيت الكبدة' });
 
 function defaultRouteFor(role) {
   if (role === 'kitchen') return '/kds';
@@ -64,15 +67,15 @@ function renderNotFound() {
       <div class="container container--narrow">
         ${emptyState({
           iconName: 'search',
-          title: 'This page is not on the menu',
-          text: 'The link may be old, or the page may have moved. Head back to the restaurant.',
-          action: `<div class="button-row"><a class="btn btn--primary" href="#/">Back to home</a>${staff ? `<a class="btn btn--ghost" href="${defaultRouteFor(staff.role)}">Back to dashboard</a>` : ''}</div>`,
+          title: tt('This page is not on the menu', 'هذه الصفحة ليست على المنيو'),
+          text: tt('The link may be old, or the page may have moved. Head back to the restaurant.', 'قد يكون الرابط قديمًا أو الصفحة انتقلت. ارجع للمطعم.'),
+          action: `<div class="button-row"><a class="btn btn--primary" href="#/">${tt('Back to home', 'رجوع للرئيسية')}</a>${staff ? `<a class="btn btn--ghost" href="${defaultRouteFor(staff.role)}">${tt('Back to dashboard', 'رجوع للوحة التحكم')}</a>` : ''}</div>`,
         })}
       </div>
     </main>
     ${customerFooter()}
   `;
-  document.title = 'Page not found — Kebda House';
+  document.title = tt('Page not found — Kebda House', 'الصفحة غير موجودة — بيت الكبدة');
 }
 
 function renderFatal(error) {
@@ -81,10 +84,10 @@ function renderFatal(error) {
   app.innerHTML = `
     <div class="fatal-page">
       <span class="fatal-page__icon">${icon('alert', 30)}</span>
-      <h1>Something went wrong</h1>
-      <p>The prototype hit an unexpected error. Reloading usually fixes it.</p>
+      <h1>${tt('Something went wrong', 'حدث خطأ ما')}</h1>
+      <p>${tt('The prototype hit an unexpected error. Reloading usually fixes it.', 'واجه النموذج خطأ غير متوقع. إعادة التحميل عادةً تحل المشكلة.')}</p>
       <pre>${String(error?.message || error)}</pre>
-      <a href="#/" class="btn btn--primary">Reload home</a>
+      <a href="#/" class="btn btn--primary">${tt('Reload home', 'إعادة تحميل الرئيسية')}</a>
     </div>
   `;
 }
@@ -95,14 +98,14 @@ function renderLocked(resolved) {
   document.body.className = 'area-admin';
   app.innerHTML = adminShell({
     active: meta.active || 'dashboard',
-    title: 'Restricted area',
-    subtitle: 'Your account does not have access',
+    title: tt('Restricted area', 'منطقة محظورة'),
+    subtitle: tt('Your account does not have access', 'حسابك لا يملك صلاحية الوصول'),
     content: lockedContent({
-      title: 'This section is restricted',
-      message: `Your ${staff?.role || 'staff'} account does not have permission to open this page. Ask the owner if you need access.`,
+      title: tt('This section is restricted', 'هذا القسم محظور'),
+      message: tt(`Your ${labelOf(ROLE_META[staff?.role], staff?.role || 'staff')} account does not have permission to open this page. Ask the owner if you need access.`, `حساب ${labelOf(ROLE_META[staff?.role], 'الموظف')} لا يملك صلاحية فتح هذه الصفحة. اطلب من المالك منحك الوصول.`),
     }),
   });
-  document.title = 'Restricted — Kebda House Admin';
+  document.title = tt('Restricted — Kebda House Admin', 'محظور — إدارة بيت الكبدة');
 }
 
 function handleRoute(resolved) {
@@ -146,7 +149,7 @@ function handleRoute(resolved) {
     app.replaceChildren(viewRoot);
     const result = entry.view(viewRoot, { params, query, path });
     cleanup = typeof result === 'function' ? result : null;
-    document.title = entry.meta.title || 'Kebda House';
+    document.title = (isArabic() ? entry.meta.titleAr : entry.meta.title) || entry.meta.title || 'Kebda House';
     window.scrollTo(0, 0);
     if (pendingScroll) {
       const target = pendingScroll;
@@ -168,6 +171,11 @@ function updateCartBadges() {
   });
 }
 
+function syncStaticCopy() {
+  const skip = document.querySelector('.skip-link');
+  if (skip) skip.textContent = tt('Skip to content', 'انتقل إلى المحتوى');
+}
+
 function scrollToId(id) {
   document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -175,6 +183,11 @@ function scrollToId(id) {
 document.addEventListener('cart:change', updateCartBadges);
 
 document.addEventListener('click', (event) => {
+  if (event.target.closest('[data-lang-toggle]')) {
+    event.preventDefault();
+    toggleLang();
+    return;
+  }
   if (event.target.closest('.skip-link')) {
     event.preventDefault();
     const main = document.getElementById('main');
@@ -202,7 +215,7 @@ document.addEventListener('click', (event) => {
     event.preventDefault();
     const staff = currentStaff();
     logout();
-    toast(staff ? `Signed out. See you, ${staff.name.split(' ')[0]}.` : 'Signed out.', { type: 'info' });
+    toast(staff ? tt(`Signed out. See you, ${staff.name.split(' ')[0]}.`, `تم تسجيل الخروج. إلى اللقاء، ${staff.name.split(' ')[0]}.`) : tt('Signed out.', 'تم تسجيل الخروج.'), { type: 'info' });
     navigate('/login');
     return;
   }
@@ -227,6 +240,14 @@ document.addEventListener('keydown', (event) => {
   target.click();
 });
 
+window.addEventListener('lang:change', () => {
+  const y = window.scrollY;
+  syncStaticCopy();
+  handleRoute(resolveRoute());
+  updateCartBadges();
+  requestAnimationFrame(() => window.scrollTo(0, y));
+});
+
 subscribe((meta) => {
   if (!meta) return;
   if (meta.type === 'auth') {
@@ -238,14 +259,26 @@ subscribe((meta) => {
     return;
   }
   if (meta.type === 'order.created' && meta.source === 'website') {
+    if (getRestaurant().notifications?.visual === false) return;
     const path = resolveRoute().path;
     if (path.startsWith('/admin')) {
-      toast(`New website order ${meta.orderNumber} is waiting.`, { type: 'info', title: 'New order' });
+      toast(tt(`New website order ${meta.orderNumber} is waiting.`, `طلب موقع جديد ${meta.orderNumber} في الانتظار.`), { type: 'info', title: tt('New order', 'طلب جديد') });
     } else if (path.startsWith('/pos')) {
-      toast(`New website order ${meta.orderNumber} — open Orders to review it.`, { type: 'info', title: 'New website order' });
+      toast(tt(`New website order ${meta.orderNumber} — open Orders to review it.`, `طلب موقع جديد ${meta.orderNumber} — افتح الطلبات لمراجعته.`), { type: 'info', title: tt('New website order', 'طلب موقع جديد') });
     }
   }
 });
 
+window.addEventListener('error', (event) => {
+  if (!event.message) return;
+  addErrorRecord(event.message, `${event.filename || ''}:${event.lineno || 0}`);
+});
+
+window.addEventListener('unhandledrejection', (event) => {
+  addErrorRecord(event.reason?.message || event.reason || 'Unhandled promise rejection', 'promise');
+});
+
+initLang();
+syncStaticCopy();
 startRouter(handleRoute);
 updateCartBadges();

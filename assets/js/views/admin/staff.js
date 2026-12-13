@@ -4,6 +4,7 @@ import { getStaff, currentStaff, saveStaff, toggleStaffActive, subscribe } from 
 import { ROLE_META, CAP_LABELS, can } from '../../data.js';
 import { esc, fmtPhone, fmtDate, initials } from '../../utils.js';
 import { openModal, toast, confirmDialog } from '../../ui.js';
+import { tt, labelOf, pickText } from '../../i18n.js';
 
 const ROLE_ORDER = ['owner', 'manager', 'cashier', 'kitchen'];
 
@@ -14,43 +15,43 @@ export function renderAdminStaff(root) {
 
   root.innerHTML = adminShell({
     active: 'staff',
-    title: 'Staff & roles',
-    subtitle: 'Accounts, access and sensitive permissions',
-    actions: canManage ? `<button type="button" class="btn btn--primary btn--sm" data-add-staff>${icon('plus', 15)} Add staff</button>` : '',
+    title: tt('Staff & roles', 'الموظفون والصلاحيات'),
+    subtitle: tt('Accounts, access and sensitive permissions', 'الحسابات والوصول والصلاحيات الحساسة'),
+    actions: canManage ? `<button type="button" class="btn btn--primary btn--sm" data-add-staff>${icon('plus', 15)} ${tt('Add staff', 'إضافة موظف')}</button>` : '',
     content: `
       <div class="role-cards" data-role-cards></div>
       <section class="card card--flush">
         <div class="card__head card__head--pad">
-          <div><h2>Staff accounts</h2><p>${canManage ? 'Phone number and password sign-in for every station.' : 'Only the owner can create, edit or disable staff accounts.'}</p></div>
-          ${!canManage ? `<span class="badge badge--soft badge--amber">${icon('lock', 12)} View only</span>` : ''}
+          <div><h2>${tt('Staff accounts', 'حسابات الموظفين')}</h2><p>${canManage ? tt('Phone number and password sign-in for every station.', 'دخول برقم الهاتف وكلمة المرور لكل محطة.') : tt('Only the owner can create, edit or disable staff accounts.', 'المالك فقط يمكنه إنشاء أو تعديل أو تعطيل حسابات الموظفين.')}</p></div>
+          ${!canManage ? `<span class="badge badge--soft badge--amber">${icon('lock', 12)} ${tt('View only', 'عرض فقط')}</span>` : ''}
         </div>
         <div class="table-wrap">
           <table class="table table--staff">
-            <thead><tr><th>Staff member</th><th>Phone</th><th>Role</th><th>Status</th><th>Joined</th><th></th></tr></thead>
+            <thead><tr><th>${tt('Staff member', 'الموظف')}</th><th>${tt('Phone', 'الهاتف')}</th><th>${tt('Role', 'الدور')}</th><th>${tt('Status', 'الحالة')}</th><th>${tt('Joined', 'الانضمام')}</th><th></th></tr></thead>
             <tbody data-staff-body></tbody>
           </table>
         </div>
       </section>
       <section class="card">
         <div class="card__head">
-          <div><h2>Permission matrix</h2><p>What each role can do in the prototype. Sensitive actions are always logged.</p></div>
+          <div><h2>${tt('Permission matrix', 'مصفوفة الصلاحيات')}</h2><p>${tt('What each role can do in the prototype. Sensitive actions are always logged.', 'ما يمكن لكل دور فعله في النموذج. الإجراءات الحساسة تُسجل دائمًا.')}</p></div>
         </div>
         <div class="table-wrap">
           <table class="table table--matrix">
             <thead>
-              <tr><th>Capability</th>${ROLE_ORDER.map((r) => `<th>${esc(ROLE_META[r].label)}</th>`).join('')}</tr>
+              <tr><th>${tt('Capability', 'الصلاحية')}</th>${ROLE_ORDER.map((r) => `<th>${esc(labelOf(ROLE_META[r], r))}</th>`).join('')}</tr>
             </thead>
             <tbody>
-              ${CAP_LABELS.map(([cap, label]) => `
+              ${CAP_LABELS.map(([cap, label, labelAr]) => `
                 <tr>
-                  <td>${esc(label)}</td>
+                  <td>${esc(tt(label, labelAr))}</td>
                   ${ROLE_ORDER.map((r) => `<td>${can(r, cap) ? `<span class="matrix-yes">${icon('check', 14)}</span>` : `<span class="matrix-no">${icon('x', 13)}</span>`}</td>`).join('')}
                 </tr>
               `).join('')}
             </tbody>
           </table>
         </div>
-        <p class="table-note">${icon('info', 14)} This is a frontend prototype: permissions control the interface and are not a substitute for server-side authorization in production.</p>
+        <p class="table-note">${icon('info', 14)} ${tt('This is a frontend prototype: permissions control the interface and are not a substitute for server-side authorization in production.', 'هذا نموذج واجهة أمامية: الصلاحيات تتحكم في الواجهة وليست بديلًا عن التحقق من الخادم في الإنتاج.')}</p>
       </section>
     `,
   });
@@ -66,7 +67,7 @@ export function renderAdminStaff(root) {
       return `
         <article class="role-card role-card--${meta.tone}">
           <span class="role-card__icon">${icon(roleKey === 'owner' ? 'shield' : roleKey === 'manager' ? 'settings' : roleKey === 'cashier' ? 'wallet' : 'chef', 20)}</span>
-          <div><strong>${meta.label}</strong><p>${esc(meta.blurb)}</p></div>
+          <div><strong>${esc(labelOf(meta, roleKey))}</strong><p>${esc(pickText(meta, 'blurb'))}</p></div>
           <span class="role-card__count">${count}</span>
         </article>
       `;
@@ -80,17 +81,17 @@ export function renderAdminStaff(root) {
           <td>
             <div class="customer-cell">
               <span class="avatar avatar--${meta.tone}">${esc(initials(member.name))}</span>
-              <div><strong>${esc(member.name)} ${isMe ? '<span class="you-tag">You</span>' : ''}</strong><small>${esc(member.id === 'staff_owner' ? 'Owner account' : 'Staff account')}</small></div>
+              <div><strong>${esc(pickText(member, 'name'))} ${isMe ? `<span class="you-tag">${tt('You', 'أنت')}</span>` : ''}</strong><small>${esc(member.id === 'staff_owner' ? tt('Owner account', 'حساب المالك') : tt('Staff account', 'حساب موظف'))}</small></div>
             </div>
           </td>
           <td>${esc(fmtPhone(member.phone))}</td>
-          <td><span class="badge badge--soft badge--${meta.tone}">${esc(meta.label)}</span></td>
-          <td><span class="badge ${member.active ? 'badge--green' : 'badge--slate'}"><span class="badge__dot"></span>${member.active ? 'Active' : 'Disabled'}</span></td>
+          <td><span class="badge badge--soft badge--${meta.tone}">${esc(labelOf(meta, member.role))}</span></td>
+          <td><span class="badge ${member.active ? 'badge--green' : 'badge--slate'}"><span class="badge__dot"></span>${member.active ? tt('Active', 'نشط') : tt('Disabled', 'معطل')}</span></td>
           <td><span class="muted small">${esc(fmtDate(member.createdAt))}</span></td>
           <td>
             ${canManage ? `<div class="row-actions">
-              <button type="button" class="icon-btn icon-btn--sm" data-edit-staff="${esc(member.id)}" title="Edit">${icon('edit', 15)}</button>
-              ${!isMe ? `<button type="button" class="icon-btn icon-btn--sm ${member.active ? 'danger-hover' : ''}" data-toggle-staff="${esc(member.id)}" title="${member.active ? 'Disable account' : 'Enable account'}">${icon(member.active ? 'lock' : 'check', 15)}</button>` : ''}
+              <button type="button" class="icon-btn icon-btn--sm" data-edit-staff="${esc(member.id)}" title="${tt('Edit', 'تعديل')}">${icon('edit', 15)}</button>
+              ${!isMe ? `<button type="button" class="icon-btn icon-btn--sm ${member.active ? 'danger-hover' : ''}" data-toggle-staff="${esc(member.id)}" title="${member.active ? tt('Disable account', 'تعطيل الحساب') : tt('Enable account', 'تفعيل الحساب')}">${icon(member.active ? 'lock' : 'check', 15)}</button>` : ''}
             </div>` : `<span class="muted small">—</span>`}
           </td>
         </tr>
@@ -104,30 +105,33 @@ export function renderAdminStaff(root) {
     const member = staffId ? getStaff().find((s) => s.id === staffId) : null;
     const isSelf = !!member && member.id === me?.id;
     openModal({
-      title: member ? 'Edit staff member' : 'Add staff member',
-      subtitle: member ? 'Update account details and access.' : 'Create a phone-number login for a team member.',
+      title: member ? tt('Edit staff member', 'تعديل الموظف') : tt('Add staff member', 'إضافة موظف'),
+      subtitle: member ? tt('Update account details and access.', 'تحديث بيانات الحساب والصلاحيات.') : tt('Create a phone-number login for a team member.', 'أنشئ دخولًا برقم الهاتف لعضو الفريق.'),
       size: 'sm',
       iconName: 'users',
       body: `
         <form class="stack-form" data-staff-form>
-          <label class="field"><span>Full name</span><input class="input" name="name" value="${esc(member?.name || '')}" required></label>
-          <label class="field"><span>Phone number</span><input class="input" type="tel" name="phone" value="${esc(member?.phone || '')}" placeholder="0100 000 0000" required></label>
-          <label class="field"><span>Role</span>
+          <div class="field-row">
+            <label class="field"><span>${tt('Full name (English)', 'الاسم (إنجليزي)')}</span><input class="input" name="name" value="${esc(member?.name || '')}" required></label>
+            <label class="field"><span>${tt('Full name (Arabic)', 'الاسم (عربي)')}</span><input class="input" name="nameAr" value="${esc(member?.nameAr || '')}"></label>
+          </div>
+          <label class="field"><span>${tt('Phone number', 'رقم الهاتف')}</span><input class="input" type="tel" name="phone" value="${esc(member?.phone || '')}" placeholder="0100 000 0000" required></label>
+          <label class="field"><span>${tt('Role', 'الدور')}</span>
             <select class="input" name="role">
-              ${ROLE_ORDER.filter((r) => (r !== 'owner' || member?.role === 'owner') && (!isSelf || r === 'owner')).map((r) => `<option value="${r}" ${member?.role === r ? 'selected' : ''}>${ROLE_META[r].label} — ${esc(ROLE_META[r].blurb)}</option>`).join('')}
+              ${ROLE_ORDER.filter((r) => (r !== 'owner' || member?.role === 'owner') && (!isSelf || r === 'owner')).map((r) => `<option value="${r}" ${member?.role === r ? 'selected' : ''}>${labelOf(ROLE_META[r], r)} — ${esc(pickText(ROLE_META[r], 'blurb'))}</option>`).join('')}
             </select>
-            ${isSelf ? '<small>You cannot change your own owner role.</small>' : ''}
+            ${isSelf ? `<small>${tt('You cannot change your own owner role.', 'لا يمكنك تغيير دور المالك الخاص بك.')}</small>` : ''}
           </label>
           <label class="field">
-            <span>${member ? 'New password (leave blank to keep current)' : 'Password'}</span>
-            <input class="input" type="text" name="password" value="" placeholder="${member ? '••••••••' : 'At least 6 characters'}" autocomplete="new-password" ${member ? '' : 'required'}>
+            <span>${member ? tt('New password (leave blank to keep current)', 'كلمة مرور جديدة (اتركها فارغة للإبقاء على الحالية)') : tt('Password', 'كلمة المرور')}</span>
+            <input class="input" type="text" name="password" value="" placeholder="${member ? '••••••••' : tt('At least 6 characters', '6 أحرف على الأقل')}" autocomplete="new-password" ${member ? '' : 'required'}>
           </label>
           ${member ? (isSelf
-            ? `<input type="hidden" name="active" value="on"><label class="check-toggle"><input type="checkbox" checked disabled><span>Your own account is always active</span></label>`
-            : `<label class="check-toggle"><input type="checkbox" name="active" ${member.active ? 'checked' : ''}><span>Account is active</span></label>`) : ''}
+            ? `<input type="hidden" name="active" value="on"><label class="check-toggle"><input type="checkbox" checked disabled><span>${tt('Your own account is always active', 'حسابك نشط دائمًا')}</span></label>`
+            : `<label class="check-toggle"><input type="checkbox" name="active" ${member.active ? 'checked' : ''}><span>${tt('Account is active', 'الحساب نشط')}</span></label>`) : ''}
           <div class="modal-actions">
-            <button type="button" class="btn btn--ghost" data-close>Cancel</button>
-            <button type="submit" class="btn btn--primary">${member ? 'Save changes' : 'Create account'}</button>
+            <button type="button" class="btn btn--ghost" data-close>${tt('Cancel', 'إلغاء')}</button>
+            <button type="submit" class="btn btn--primary">${member ? tt('Save changes', 'حفظ التغييرات') : tt('Create account', 'إنشاء الحساب')}</button>
           </div>
         </form>
       `,
@@ -139,6 +143,7 @@ export function renderAdminStaff(root) {
           const result = saveStaff({
             id: member?.id,
             name: String(data.get('name') || ''),
+            nameAr: String(data.get('nameAr') || ''),
             phone: String(data.get('phone') || ''),
             role: String(data.get('role') || 'cashier'),
             password: String(data.get('password') || ''),
@@ -148,7 +153,7 @@ export function renderAdminStaff(root) {
             toast(result.message, { type: 'error' });
             return;
           }
-          toast(member ? 'Staff account updated.' : 'Staff account created.', { type: 'success' });
+          toast(member ? tt('Staff account updated.', 'تم تحديث حساب الموظف.') : tt('Staff account created.', 'تم إنشاء حساب الموظف.'), { type: 'success' });
           closeModal();
           paint();
         });
@@ -171,18 +176,18 @@ export function renderAdminStaff(root) {
       const member = getStaff().find((s) => s.id === toggle.dataset.toggleStaff);
       if (!member) return;
       confirmDialog({
-        title: `${member.active ? 'Disable' : 'Enable'} ${member.name}?`,
+        title: tt(`${member.active ? 'Disable' : 'Enable'} ${member.name}?`, `${member.active ? 'تعطيل' : 'تفعيل'} ${pickText(member, 'name')}؟`),
         message: member.active
-          ? 'They will be signed out and unable to access the system until you re-enable the account.'
-          : 'They will be able to sign in again with their phone number and password.',
-        confirmLabel: member.active ? 'Disable account' : 'Enable account',
+          ? tt('They will be signed out and unable to access the system until you re-enable the account.', 'سيتم تسجيل خروجهم ولن يتمكنوا من الوصول حتى تعيد تفعيل الحساب.')
+          : tt('They will be able to sign in again with their phone number and password.', 'سيتمكنون من تسجيل الدخول مجددًا برقم الهاتف وكلمة المرور.'),
+        confirmLabel: member.active ? tt('Disable account', 'تعطيل الحساب') : tt('Enable account', 'تفعيل الحساب'),
         danger: member.active,
       }).then((ok) => {
         if (!ok) return;
         const result = toggleStaffActive(member.id);
         if (!result.ok) toast(result.message, { type: 'error' });
         else {
-          toast(`${member.name} ${member.active ? 'disabled' : 'enabled'}.`, { type: 'info' });
+          toast(tt(`${member.name} ${member.active ? 'disabled' : 'enabled'}.`, `${pickText(member, 'name')} ${member.active ? 'تم تعطيله' : 'تم تفعيله'}.`), { type: 'info' });
           paint();
         }
       });

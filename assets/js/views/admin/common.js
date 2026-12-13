@@ -1,8 +1,9 @@
 import { icon } from '../../icons.js';
 import { openModal, toast } from '../../ui.js';
 import { currentStaff, getStaff, getOpenShift, openShift } from '../../store.js';
-import { ROLE_META } from '../../data.js';
+import { ROLE_META, PAYMENT_METHODS } from '../../data.js';
 import { esc, money, moneyShort, sum } from '../../utils.js';
+import { tt, labelOf, itemText, langLocale } from '../../i18n.js';
 
 export const CHART_COLORS = ['#b83a2a', '#e5a23b', '#5f7440', '#3f6b7d', '#8f6a4d', '#c76a52'];
 
@@ -35,7 +36,7 @@ export function barChart({ labels, values, height = 190, color = '#b83a2a', valu
   const gridLines = [0.25, 0.5, 0.75, 1].map((f) => {
     const y = padT + innerH - innerH * f;
     return `<line x1="${padL}" x2="${W - padR}" y1="${y}" y2="${y}" stroke="#e9dfd1" stroke-width="1" stroke-dasharray="3 5"/>
-      <text x="4" y="${y + 3}" font-size="10" fill="#9a8c7e">${esc(valuePrefix)}${Number(Math.round(max * f)).toLocaleString('en-EG')}</text>`;
+      <text x="4" y="${y + 3}" font-size="10" fill="#9a8c7e">${esc(valuePrefix)}${Number(Math.round(max * f)).toLocaleString(langLocale())}</text>`;
   }).join('');
   const labelEvery = Math.max(1, Math.ceil(labels.length / 11));
   const bars = values.map((value, i) => {
@@ -105,26 +106,26 @@ export function miniBars(values, color = '#b83a2a') {
 export function nextAction(order) {
   switch (order.status) {
     case 'new':
-      return { status: 'accepted', label: 'Accept order', icon: 'check' };
+      return { status: 'accepted', label: tt('Accept order', 'قبول الطلب'), icon: 'check' };
     case 'accepted':
-      return { status: 'preparing', label: 'Start preparing', icon: 'flame' };
+      return { status: 'preparing', label: tt('Start preparing', 'بدء التحضير'), icon: 'flame' };
     case 'preparing':
-      return { status: 'ready', label: 'Mark ready', icon: 'checkCircle' };
+      return { status: 'ready', label: tt('Mark ready', 'تحديد كجاهز'), icon: 'checkCircle' };
     case 'ready':
       return order.type === 'delivery'
-        ? { status: 'out_for_delivery', label: 'Hand to driver', icon: 'bike' }
-        : { status: 'completed', label: 'Mark picked up', icon: 'checkCircle' };
+        ? { status: 'out_for_delivery', label: tt('Hand to driver', 'تسليم للسواق'), icon: 'bike' }
+        : { status: 'completed', label: tt('Mark picked up', 'تم الاستلام'), icon: 'checkCircle' };
     case 'out_for_delivery':
-      return { status: 'completed', label: 'Mark delivered', icon: 'checkCircle' };
+      return { status: 'completed', label: tt('Mark delivered', 'تم التوصيل'), icon: 'checkCircle' };
     default:
       return null;
   }
 }
 
-export function openShiftModal({ onOpened, title = 'Open a new shift', subtitle = 'Count the cash in the drawer before you start.' } = {}) {
+export function openShiftModal({ onOpened, title = tt('Open a new shift', 'فتح وردية جديدة'), subtitle = tt('Count the cash in the drawer before you start.', 'عدّ النقدية في الدرج قبل البدء.') } = {}) {
   const existing = getOpenShift();
   if (existing) {
-    toast(`A shift is already open for ${existing.staffName}.`, { type: 'info' });
+    toast(tt(`A shift is already open for ${existing.staffName}.`, `توجد وردية مفتوحة بالفعل لـ ${existing.staffName}.`), { type: 'info' });
     onOpened?.(existing);
     return;
   }
@@ -140,21 +141,21 @@ export function openShiftModal({ onOpened, title = 'Open a new shift', subtitle 
       <form class="stack-form" data-open-shift-form>
         ${canChoose ? `
           <label class="field">
-            <span>Cashier</span>
+            <span>${tt('Cashier', 'الكاشير')}</span>
             <select class="input" name="staffId">
-              ${staff.map((s) => `<option value="${esc(s.id)}" ${s.id === me.id ? 'selected' : ''}>${esc(s.name)} — ${esc(ROLE_META[s.role]?.label || s.role)}</option>`).join('')}
+              ${staff.map((s) => `<option value="${esc(s.id)}" ${s.id === me.id ? 'selected' : ''}>${esc(s.name)} — ${esc(labelOf(ROLE_META[s.role], s.role))}</option>`).join('')}
             </select>
           </label>
         ` : `<input type="hidden" name="staffId" value="${esc(me?.id || '')}">`}
         <label class="field">
-          <span>Opening cash (EGP)</span>
+          <span>${tt('Opening cash (EGP)', 'النقدية الافتتاحية (ج.م)')}</span>
           <input class="input" type="number" name="openingCash" min="0" step="1" value="500" required>
-          <small>The float already in the drawer when the shift starts.</small>
+          <small>${tt('The float already in the drawer when the shift starts.', 'العملة الموجودة في الدرج عند بدء الوردية.')}</small>
         </label>
-        <p class="form-hint">${icon('info', 14)} The cashier will close this shift at the end of the day and count the drawer.</p>
+        <p class="form-hint">${icon('info', 14)} ${tt('The cashier will close this shift at the end of the day and count the drawer.', 'سيغلق الكاشير الوردية آخر اليوم ويعدّ الدرج.')}</p>
         <div class="modal-actions">
-          <button type="button" class="btn btn--ghost" data-cancel>Cancel</button>
-          <button type="submit" class="btn btn--primary">${icon('play', 15)} Open shift</button>
+          <button type="button" class="btn btn--ghost" data-cancel>${tt('Cancel', 'إلغاء')}</button>
+          <button type="submit" class="btn btn--primary">${icon('play', 15)} ${tt('Open shift', 'فتح الوردية')}</button>
         </div>
       </form>
     `,
@@ -171,7 +172,7 @@ export function openShiftModal({ onOpened, title = 'Open a new shift', subtitle 
           toast(result.message, { type: 'error' });
           return;
         }
-        toast('Shift opened. Good luck!', { type: 'success' });
+        toast(tt('Shift opened. Good luck!', 'تم فتح الوردية. بالتوفيق!'), { type: 'success' });
         closeModal();
         onOpened?.(result.shift);
       });
@@ -181,13 +182,13 @@ export function openShiftModal({ onOpened, title = 'Open a new shift', subtitle 
 }
 
 export function orderItemsSummary(order, { max = 3 } = {}) {
-  const names = order.items.slice(0, max).map((item) => `${item.qty}× ${item.name}`);
+  const names = order.items.slice(0, max).map((item) => `${item.qty}× ${itemText(item)}`);
   const rest = order.items.length - max;
-  return names.join(', ') + (rest > 0 ? ` +${rest} more` : '');
+  return names.join(', ') + (rest > 0 ? tt(` +${rest} more`, ` +${rest} أخرى`) : '');
 }
 
 export function paymentMethodLabel(method) {
-  return { cash: 'Cash', card: 'Card', online: 'Online' }[method] || method;
+  return labelOf(PAYMENT_METHODS[method], method);
 }
 
 export function daySeries(orders, start, end) {
@@ -205,7 +206,7 @@ export function daySeries(orders, start, end) {
     });
     days.push({
       key,
-      label: new Intl.DateTimeFormat('en-EG', { weekday: 'short' }).format(cursor),
+      label: new Intl.DateTimeFormat(langLocale(), { weekday: 'short' }).format(cursor),
       date: new Date(cursor),
       orders: dayOrders.length,
       sales: sum(dayOrders.filter((o) => o.status !== 'cancelled' && o.payment.status === 'paid'), (o) => o.total),

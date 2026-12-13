@@ -1,7 +1,10 @@
 import { STATUS, PAYMENT_STATUS, PAYMENT_METHODS, ORDER_TYPES, SOURCES } from './data.js';
-import { getRestaurant } from './store.js';
+import { getRestaurant, getState } from './store.js';
 import { icon } from './icons.js';
 import { esc, money, fmtDateTime, fmtTime, normPhone } from './utils.js';
+import {
+  isArabic, labelOf, pickText, tt, itemText, itemOptionText, customerNameText, orderAddressText, customerNoteText, preferredTimeText,
+} from './i18n.js';
 
 export function toast(message, options = {}) {
   const stack = document.getElementById('toasts');
@@ -16,7 +19,7 @@ export function toast(message, options = {}) {
       ${options.title ? `<strong>${esc(options.title)}</strong>` : ''}
       <span>${esc(message)}</span>
     </div>
-    <button class="toast__close" type="button" aria-label="Dismiss">${icon('x', 15)}</button>
+    <button class="toast__close" type="button" aria-label="${tt('Dismiss', 'إغلاق')}">${icon('x', 15)}</button>
   `;
   stack.appendChild(el);
   const remove = () => {
@@ -87,7 +90,7 @@ export function openModal({ title, subtitle = '', body = '', footer = '', size =
             ${subtitle ? `<p>${esc(subtitle)}</p>` : ''}
           </div>
         </div>
-        <button type="button" class="icon-btn modal__close" aria-label="Close">${icon('x', 18)}</button>
+        <button type="button" class="icon-btn modal__close" aria-label="${tt('Close', 'إغلاق')}">${icon('x', 18)}</button>
       </header>
       <div class="modal__body">${body}</div>
       ${footer ? `<footer class="modal__foot">${footer}</footer>` : ''}
@@ -145,7 +148,7 @@ export function openPanel({ title, body = '', footer = '', iconName = '', width 
           ${iconName ? `<span class="panel__icon">${icon(iconName, 20)}</span>` : ''}
           <h2 id="${titleId}">${esc(title)}</h2>
         </div>
-        <button type="button" class="icon-btn panel__close" aria-label="Close">${icon('x', 18)}</button>
+        <button type="button" class="icon-btn panel__close" aria-label="${tt('Close', 'إغلاق')}">${icon('x', 18)}</button>
       </header>
       <div class="panel__body">${body}</div>
       ${footer ? `<footer class="panel__foot">${footer}</footer>` : ''}
@@ -191,7 +194,7 @@ export function openPanel({ title, body = '', footer = '', iconName = '', width 
   return { overlay, close, bodyEl: overlay.querySelector('.panel__body'), footEl: overlay.querySelector('.panel__foot') };
 }
 
-export function confirmDialog({ title = 'Are you sure?', message = '', confirmLabel = 'Confirm', cancelLabel = 'Cancel', danger = false }) {
+export function confirmDialog({ title = tt('Are you sure?', 'هل أنت متأكد؟'), message = '', confirmLabel = tt('Confirm', 'تأكيد'), cancelLabel = tt('Cancel', 'إلغاء'), danger = false }) {
   return new Promise((resolve) => {
     let settled = false;
     const { close } = openModal({
@@ -221,29 +224,31 @@ export function confirmDialog({ title = 'Are you sure?', message = '', confirmLa
   });
 }
 
-export function statusBadge(status) {
-  const meta = STATUS[status] || { label: status, tone: 'slate' };
-  return `<span class="badge badge--${meta.tone}"><span class="badge__dot"></span>${esc(meta.label)}</span>`;
+export function statusBadge(status, options = {}) {
+  const key = options.rejected ? 'rejected' : status;
+  const meta = STATUS[key] || { label: status, tone: 'slate' };
+  return `<span class="badge badge--${meta.tone}"><span class="badge__dot"></span>${esc(labelOf(meta, status))}</span>`;
 }
 
 export function paymentBadge(status) {
   const meta = PAYMENT_STATUS[status] || { label: status, tone: 'slate' };
-  return `<span class="badge badge--soft badge--${meta.tone}">${esc(meta.label)}</span>`;
+  return `<span class="badge badge--soft badge--${meta.tone}">${esc(labelOf(meta, status))}</span>`;
 }
 
 export function sourceBadge(source) {
-  return `<span class="badge badge--soft badge--slate">${icon(SOURCES[source]?.icon || 'monitor', 13)}${esc(SOURCES[source]?.label || source)}</span>`;
+  const meta = SOURCES[source];
+  return `<span class="badge badge--soft badge--slate">${icon(meta?.icon || 'monitor', 13)}${esc(labelOf(meta, source))}</span>`;
 }
 
 export function typeLabel(type) {
-  return ORDER_TYPES[type]?.label || type;
+  return labelOf(ORDER_TYPES[type], type);
 }
 
 export function paymentLabel(method) {
-  return PAYMENT_METHODS[method]?.label || method;
+  return labelOf(PAYMENT_METHODS[method], method);
 }
 
-export function emptyState({ iconName = 'info', title = 'Nothing here yet', text = '', action = '' } = {}) {
+export function emptyState({ iconName = 'info', title = tt('Nothing here yet', 'لا يوجد شيء بعد'), text = '', action = '' } = {}) {
   return `
     <div class="empty">
       <span class="empty__icon">${icon(iconName, 26)}</span>
@@ -256,77 +261,168 @@ export function emptyState({ iconName = 'info', title = 'Nothing here yet', text
 
 export function optionsSummary(options = []) {
   if (!options.length) return '';
-  return options.map((o) => esc(o.choiceName) + (o.price ? ` (+${money(o.price)})` : '')).join(' · ');
+  return options.map((o) => esc(itemOptionText(o)) + (o.price ? ` (+${money(o.price)})` : '')).join(' · ');
 }
 
-export function printReceipt(order) {
+export function shiftReference(order) {
+  if (!order?.shiftId) return '';
+  const clean = String(order.shiftId).replace(/^shift_/i, '').replace(/[^a-z0-9]/gi, '');
+  return `SHIFT-${(clean || 'UNKNOWN').slice(-6).toUpperCase()}`;
+}
+
+function receiptCopy(order, kind) {
   const restaurant = getRestaurant();
+  const shift = getState().shifts.find((s) => s.id === order.shiftId);
+  const isCustomer = kind === 'customer';
+  const isInternal = kind === 'internal';
+  const copyLabel = isCustomer
+    ? tt('CUSTOMER RECEIPT', 'إيصال العميل')
+    : isInternal
+      ? tt('INTERNAL ORDER COPY', 'نسخة داخلية للطلب')
+      : tt('RESTAURANT COPY', 'نسخة المطعم');
   const rows = order.items.map((item) => `
     <tr>
       <td class="qty">${item.qty}×</td>
       <td>
-        <div class="item-name">${esc(item.name)}</div>
+        <div class="item-name">${esc(itemText(item))}</div>
         ${item.options?.length ? `<div class="item-opts">${optionsSummary(item.options)}</div>` : ''}
-        ${item.notes ? `<div class="item-opts">Note: ${esc(item.notes)}</div>` : ''}
+        ${item.notes ? `<div class="item-opts">${tt('Note', 'ملاحظة')}: ${esc(item.notes)}</div>` : ''}
       </td>
       <td class="amount">${money(item.lineTotal)}</td>
     </tr>
   `).join('');
+  const sourceRef = order.sourceRef
+    ? `<div class="meta"><div>${order.source === 'talabat' ? 'Talabat' : tt('Reference', 'المرجع')}</div><div>${esc(order.sourceRef)}</div></div>`
+    : '';
+  const settlement = order.payment.settlement
+    ? `<div class="meta"><div>${tt('Settlement', 'التسوية')}</div><div>${esc(tt('Talabat', 'طلبات'))} · ${esc(order.payment.settlement.status === 'settled' ? tt('Settled', 'تمت التسوية') : tt('Pending', 'معلقة'))}</div></div>`
+    : '';
+  return `
+    <section class="copy">
+      <div class="copy-label">${copyLabel}</div>
+      <div class="brand">
+        <h1>${esc(pickText(restaurant, 'name'))}</h1>
+        <p>${esc(pickText(restaurant, 'tagline'))}</p>
+        <p>${esc(pickText(restaurant, 'address'))}</p>
+        <p>${esc(restaurant.phone)}</p>
+      </div>
+      <div class="rule"></div>
+      <div class="meta"><div><strong>${esc(order.number)}</strong></div><div>${esc(fmtDateTime(order.createdAt))}</div></div>
+      <div class="meta"><div>${esc(labelOf(SOURCES[order.source], order.source))} · ${esc(typeLabel(order.type))}</div><div>${esc(order.rejected ? tt('Rejected', 'مرفوض') : labelOf(STATUS[order.status], order.status))}</div></div>
+      ${sourceRef}
+      ${order.preferredTime ? `<div class="meta"><div>${tt('Preferred time', 'الوقت المطلوب')}</div><div>${esc(preferredTimeText(order.preferredTime))}</div></div>` : ''}
+      <div class="rule"></div>
+      ${isCustomer ? '' : `
+        <div class="meta"><div>${tt('Customer', 'العميل')}</div><div>${esc(customerNameText(order.customer) || tt('Guest', 'ضيف'))}</div></div>
+        ${order.customer.phone ? `<div class="meta"><div>${tt('Phone', 'الهاتف')}</div><div>${esc(order.customer.phone)}</div></div>` : ''}
+        ${order.customer.address ? `<div class="address">${esc(orderAddressText(order, restaurant))}</div>` : ''}
+      `}
+      <table>${rows}</table>
+      <div class="rule"></div>
+      <div class="totals">
+        <div><span>${tt('Subtotal', 'المجموع الفرعي')}</span><span>${money(order.subtotal)}</span></div>
+        ${order.discount ? `<div><span>${tt('Discount', 'الخصم')} (${esc(isArabic() && order.discount.codeAr ? order.discount.codeAr : order.discount.code)})</span><span>−${money(order.discount.amount)}</span></div>` : ''}
+        ${order.deliveryFee ? `<div><span>${tt('Delivery', 'التوصيل')}</span><span>${money(order.deliveryFee)}</span></div>` : ''}
+        ${order.tax ? `<div><span>${tt('Tax', 'الضريبة')}</span><span>${money(order.tax)}</span></div>` : ''}
+        <div class="grand"><span>${tt('TOTAL', 'الإجمالي')}</span><span>${money(order.total)}</span></div>
+      </div>
+      <div class="rule"></div>
+      <div class="meta"><div>${tt('Payment', 'الدفع')}</div><div>${esc(paymentLabel(order.payment.method))} · ${esc(labelOf(PAYMENT_STATUS[order.payment.status], order.payment.status))}</div></div>
+      ${order.payment.reference ? `<div class="meta"><div>${tt('Payment reference', 'مرجع الدفع')}</div><div>${esc(order.payment.reference)}</div></div>` : ''}
+      ${order.payment.terminalRef ? `<div class="meta"><div>${tt('Terminal reference', 'مرجع الماكينة')}</div><div>${esc(order.payment.terminalRef)}</div></div>` : ''}
+      ${settlement}
+      ${isCustomer ? '' : `
+        <div class="rule"></div>
+        <div class="meta"><div>${tt('Cashier / staff', 'الكاشير / الموظف')}</div><div>${esc(isArabic() ? order.createdByNameAr || order.createdBy : order.createdBy || tt('Website', 'الموقع'))}</div></div>
+        ${shift ? `<div class="meta"><div>${tt('Shift', 'الوردية')}</div><div>${esc(shiftReference(order))} · ${esc(shift.staffName)}</div></div>` : ''}
+        ${isInternal && order.source === 'website' ? `<div class="note">${tt('Online order — the customer received an online confirmation. Keep this copy for restaurant records.', 'طلب أونلاين — استلم العميل تأكيدًا إلكترونيًا. احتفظ بهذه النسخة لسجلات المطعم.')}</div>` : ''}
+        ${isInternal && order.source === 'talabat' ? `<div class="note">${tt('Talabat issues the customer receipt. This is the restaurant internal copy.', 'طلبات تصدر إيصال العميل. هذه نسخة المطعم الداخلية.')}</div>` : ''}
+        ${!isCustomer ? `<div class="note">${tt('Reprinting this copy never creates a new order or payment.', 'إعادة طباعة هذه النسخة لا تنشئ طلبًا أو دفعة جديدة.')}</div>` : ''}
+      `}
+      ${order.customer.notes ? `<div class="address">${tt('Customer note', 'ملاحظة العميل')}: ${esc(customerNoteText(order))}</div>` : ''}
+      ${restaurant.taxNumber ? `<div class="meta"><div>${tt('Tax number', 'الرقم الضريبي')}</div><div>${esc(restaurant.taxNumber)}</div></div>` : ''}
+      <div class="barcode">*${esc(order.number)}*</div>
+      <div class="thanks">${esc(pickText(restaurant, 'receiptFooter'))}<br>@kebdahouse</div>
+    </section>
+  `;
+}
+
+export function printReceipt(order, options = {}) {
+  const mode = options.mode || (order.source === 'pos' ? 'both' : order.source === 'talabat' ? 'internal' : 'internal');
+  const kinds = mode === 'both' ? ['customer', 'restaurant'] : [mode];
+  const copies = kinds.map((kind) => receiptCopy(order, kind)).join('');
+  const rtl = isArabic();
   const html = `<!doctype html>
-  <html><head><meta charset="utf-8"><title>Receipt ${esc(order.number)}</title>
+  <html lang="${rtl ? 'ar' : 'en'}" dir="${rtl ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><title>${tt('Receipt', 'إيصال')} ${esc(order.number)}</title>
   <style>
     * { box-sizing: border-box; }
-    body { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #111; width: 76mm; margin: 0 auto; padding: 4mm; font-size: 11px; line-height: 1.45; }
+    body { font-family: ${rtl ? "'Cairo', 'Segoe UI', Tahoma, sans-serif" : "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"}; color: #111; width: 76mm; margin: 0 auto; padding: 4mm; font-size: ${rtl ? '11.5px' : '11px'}; line-height: 1.5; }
+    .copy { page-break-after: always; }
+    .copy:last-child { page-break-after: auto; }
+    .copy-label { text-align: center; font-weight: 800; font-size: 10px; letter-spacing: 1.5px; border: 1px solid #222; padding: 3px 0; margin-bottom: 8px; }
     h1 { font-size: 20px; text-align: center; margin: 0 0 2px; letter-spacing: 1px; }
     .brand { text-align: center; margin-bottom: 10px; }
     .brand p { margin: 1px 0; font-size: 10px; }
     .rule { border-top: 1px dashed #333; margin: 8px 0; }
     .meta { display: flex; justify-content: space-between; gap: 8px; }
-    .meta div { white-space: nowrap; }
+    .meta div { max-width: 60%; }
+    .meta div:last-child { text-align: ${rtl ? 'left' : 'right'}; direction: ltr; unicode-bidi: isolate; }
     table { width: 100%; border-collapse: collapse; }
     td { vertical-align: top; padding: 3px 0; }
     td.qty { width: 24px; white-space: nowrap; }
-    td.amount { text-align: right; white-space: nowrap; padding-left: 6px; }
+    td.amount { text-align: ${rtl ? 'left' : 'right'}; white-space: nowrap; padding-${rtl ? 'right' : 'left'}: 6px; direction: ltr; }
     .item-name { font-weight: 700; }
     .item-opts { font-size: 9.5px; color: #444; }
     .totals { margin-top: 8px; }
     .totals div { display: flex; justify-content: space-between; padding: 2px 0; }
     .totals .grand { font-size: 15px; font-weight: 800; border-top: 1px dashed #333; margin-top: 5px; padding-top: 6px; }
-    .status { text-align: center; font-weight: 700; margin: 8px 0; text-transform: uppercase; letter-spacing: 1px; font-size: 10px; }
-    .thanks { text-align: center; margin-top: 12px; font-size: 10px; }
-    .barcode { text-align: center; letter-spacing: 2px; font-size: 12px; margin-top: 6px; }
+    .address { margin-top: 4px; }
+    .note { margin-top: 7px; font-size: 9.5px; color: #444; border-top: 1px dotted #999; padding-top: 5px; }
+    .thanks { text-align: center; margin-top: 10px; font-size: 10px; }
+    .barcode { text-align: center; letter-spacing: 2px; font-size: 12px; margin-top: 6px; direction: ltr; }
     @page { size: 80mm auto; margin: 0; }
   </style></head>
-  <body>
-    <div class="brand">
-      <h1>${esc((restaurant.name || 'Kebda House').toUpperCase())}</h1>
-      <p>${esc(restaurant.tagline)}</p>
-      <p>${esc(restaurant.address)}</p>
-      <p>${esc(restaurant.phone)}</p>
-    </div>
-    <div class="rule"></div>
-    <div class="meta"><div><strong>${esc(order.number)}</strong></div><div>${esc(fmtDateTime(order.createdAt))}</div></div>
-    <div class="meta"><div>${esc(SOURCES[order.source]?.label || order.source)} · ${esc(typeLabel(order.type))}</div><div>${esc(order.customer.name || 'Guest')}</div></div>
-    ${order.customer.phone ? `<div class="meta"><div>${esc(order.customer.phone)}</div><div>${esc(STATUS[order.status]?.label || order.status)}</div></div>` : ''}
-    ${order.customer.address ? `<div style="margin-top:4px">${esc(order.customer.address)}${order.customer.area ? `, ${esc(order.customer.area)}` : ''}</div>` : ''}
-    <div class="rule"></div>
-    <table>${rows}</table>
-    <div class="rule"></div>
-    <div class="totals">
-      <div><span>Subtotal</span><span>${money(order.subtotal)}</span></div>
-      ${order.discount ? `<div><span>Discount (${esc(order.discount.code)})</span><span>−${money(order.discount.amount)}</span></div>` : ''}
-      ${order.deliveryFee ? `<div><span>Delivery</span><span>${money(order.deliveryFee)}</span></div>` : ''}
-      ${order.tax ? `<div><span>Tax</span><span>${money(order.tax)}</span></div>` : ''}
-      <div class="grand"><span>TOTAL</span><span>${money(order.total)}</span></div>
-    </div>
-    <div class="rule"></div>
-    <div class="meta"><div>Payment</div><div>${esc(paymentLabel(order.payment.method))} · ${esc(PAYMENT_STATUS[order.payment.status]?.label || order.payment.status)}</div></div>
-    ${order.customer.notes ? `<div style="margin-top:6px">Note: ${esc(order.customer.notes)}</div>` : ''}
-    <div class="status">${esc(STATUS[order.status]?.label || order.status)}</div>
-    <div class="barcode">*${esc(order.number)}*</div>
-    <div class="thanks">Shukran! Thank you for eating with us.<br>Follow @kebdahouse</div>
-  </body></html>`;
+  <body>${copies}</body></html>`;
   printHtml(html);
+}
+
+export function openReceiptOptions(order) {
+  const isPos = order.source === 'pos';
+  openModal({
+    title: tt(`Print ${order.number}`, `طباعة ${order.number}`),
+    subtitle: isPos
+      ? tt('Customer receipt and restaurant copy share the same totals. Reprints never create a new sale.', 'إيصال العميل ونسخة المطعم لهما نفس الإجماليات. إعادة الطباعة لا تنشئ بيعًا جديدًا.')
+      : order.source === 'talabat'
+        ? tt('Talabat issues the customer receipt; the restaurant can print an internal copy.', 'طلبات تصدر إيصال العميل؛ المطعم يمكنه طباعة نسخة داخلية.')
+        : tt('Customers receive an online confirmation; the restaurant can print an internal copy.', 'العميل يستلم تأكيدًا إلكترونيًا؛ المطعم يمكنه طباعة نسخة داخلية.'),
+    size: 'sm',
+    iconName: 'printer',
+    body: `
+      <div class="receipt-options">
+        ${isPos ? `
+          <button type="button" class="receipt-option receipt-option--primary" data-print-mode="both">
+            ${icon('printer', 18)}<span><strong>${tt('Print both copies', 'طباعة النسختين')}</strong><small>${tt('Customer receipt + restaurant copy', 'إيصال العميل + نسخة المطعم')}</small></span>
+          </button>
+        ` : ''}
+        ${order.source !== 'talabat' ? `
+          <button type="button" class="receipt-option" data-print-mode="customer">
+            ${icon('receipt', 18)}<span><strong>${tt('Customer receipt', 'إيصال العميل')}</strong><small>${tt('Items, totals and payment', 'الأصناف والإجمالي والدفع')}</small></span>
+          </button>
+        ` : ''}
+        <button type="button" class="receipt-option" data-print-mode="${order.source === 'pos' ? 'restaurant' : 'internal'}">
+          ${icon('clipboard', 18)}<span><strong>${order.source === 'pos' ? tt('Restaurant copy', 'نسخة المطعم') : tt('Internal copy', 'نسخة داخلية')}</strong><small>${tt('Cashier, shift and payment reference', 'الكاشير والوردية ومرجع الدفع')}</small></span>
+        </button>
+      </div>
+    `,
+    onMount(overlay, close) {
+      overlay.querySelectorAll('[data-print-mode]').forEach((button) => {
+        button.addEventListener('click', () => {
+          printReceipt(order, { mode: button.dataset.printMode });
+          close();
+        });
+      });
+    },
+  });
 }
 
 export function printHtml(html) {
@@ -351,7 +447,7 @@ export function printHtml(html) {
     } catch (err) {
       console.error('Print failed', err);
     }
-    setTimeout(() => frame.remove(), 1000);
+    setTimeout(() => frame.remove(), 3000);
   };
   if (doc.readyState === 'complete') setTimeout(run, 200);
   else frame.onload = () => setTimeout(run, 200);

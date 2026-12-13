@@ -3,16 +3,18 @@ import {
   getState, getProducts, getCategories, getRestaurant, currentStaff, getOpenShift, getShiftSummary,
   getOrders, createOrder, quoteOrder, subscribe,
 } from '../store.js';
-import { can, ROLE_META, CATEGORY_ART } from '../data.js';
+import { can, ROLE_META, CATEGORY_ART, PAYMENT_METHODS, ORDER_TYPES } from '../data.js';
 import {
   esc, money, sum, fmtTime, fmtWaiting, timeAgo, fmtPhone, normPhone, initials,
 } from '../utils.js';
 import {
-  toast, openModal, openPanel, printReceipt, statusBadge, optionsSummary, emptyState,
+  toast, openModal, openPanel, openReceiptOptions, statusBadge, paymentBadge, optionsSummary,
 } from '../ui.js';
 import { openProductModal } from '../components.js';
 import { openShiftModal } from './admin/common.js';
+import { openOrderDrawer } from './admin/orders.js';
 import { brandGlyph } from '../layout.js';
+import { tt, pickText, labelOf, itemText, langToggleHtml } from '../i18n.js';
 
 export function renderPos(root) {
   document.body.className = 'area-pos';
@@ -43,9 +45,9 @@ export function renderPos(root) {
   root.innerHTML = `
     <div class="pos-shell">
       <header class="pos-topbar">
-        <a href="#/admin" class="pos-brand" aria-label="Back to admin">
+        <a href="#/admin" class="pos-brand" aria-label="${tt('Back to admin', 'رجوع للإدارة')}">
           ${brandGlyph(36)}
-          <span class="pos-brand__copy"><strong>${esc(restaurant.name)}</strong><small>Point of sale</small></span>
+          <span class="pos-brand__copy"><strong>${esc(pickText(restaurant, 'name'))}</strong><small>${tt('Point of sale', 'نقطة البيع')}</small></span>
           <span class="pos-brand__tag">POS</span>
         </a>
         <div class="pos-topbar__center">
@@ -53,14 +55,15 @@ export function renderPos(root) {
           <span data-shift-slot></span>
         </div>
         <div class="pos-topbar__actions">
-          <button type="button" class="pos-top-btn" data-recent-orders>${icon('receipt', 16)} <span>Recent</span></button>
-          <a href="#/demo" class="pos-top-btn" title="Switch demo role">${icon('users', 16)} <span>Switch</span></a>
-          <a href="#/admin" class="pos-top-btn">${icon('grid', 16)} <span>Admin</span></a>
+          ${langToggleHtml()}
+          <button type="button" class="pos-top-btn" data-recent-orders>${icon('receipt', 16)} <span>${tt('Recent', 'الأخيرة')}</span></button>
+          <a href="#/demo" class="pos-top-btn" title="${tt('Switch demo role', 'تغيير دور العرض')}">${icon('users', 16)} <span>${tt('Switch', 'تبديل')}</span></a>
+          <a href="#/admin" class="pos-top-btn">${icon('grid', 16)} <span>${tt('Admin', 'الإدارة')}</span></a>
           <div class="pos-user">
             <span class="avatar avatar--${ROLE_META[role]?.tone || 'brick'}">${esc(initials(me?.name || ''))}</span>
-            <span><strong>${esc(me?.name || '')}</strong><small>${esc(ROLE_META[role]?.label || role)}</small></span>
+            <span><strong>${esc(pickText(me, 'name') || '')}</strong><small>${esc(labelOf(ROLE_META[role], role))}</small></span>
           </div>
-          <button type="button" class="icon-btn pos-logout" data-logout aria-label="Sign out">${icon('logout', 18)}</button>
+          <button type="button" class="icon-btn pos-logout" data-logout aria-label="${tt('Sign out', 'تسجيل الخروج')}">${icon('logout', 18)}</button>
         </div>
       </header>
 
@@ -68,12 +71,12 @@ export function renderPos(root) {
         <section class="pos-catalog">
           <div class="pos-catalog__head">
             <div>
-              <p class="kicker">New sale</p>
-              <h1>Tap to add</h1>
+              <p class="kicker">${tt('New sale', 'بيع جديد')}</p>
+              <h1>${tt('Tap to add', 'اضغط للإضافة')}</h1>
             </div>
             <label class="search-field search-field--pos">
               ${icon('search', 17)}
-              <input type="search" placeholder="Search products…" data-pos-search aria-label="Search products">
+              <input type="search" placeholder="${tt('Search products…', 'ابحث في المنتجات…')}" data-pos-search aria-label="${tt('Search products', 'ابحث في المنتجات')}">
             </label>
           </div>
           <div class="pos-categories" data-pos-cats></div>
@@ -82,26 +85,26 @@ export function renderPos(root) {
 
         <aside class="pos-ticket">
           <div class="pos-ticket__head">
-            <div><span class="kicker">Current ticket</span><h2>New sale</h2></div>
-            <button type="button" class="link-btn link-btn--muted" data-clear-ticket>${icon('trash', 14)} Clear</button>
+            <div><span class="kicker">${tt('Current ticket', 'التذكرة الحالية')}</span><h2>${tt('New sale', 'بيع جديد')}</h2></div>
+            <button type="button" class="link-btn link-btn--muted" data-clear-ticket>${icon('trash', 14)} ${tt('Clear', 'مسح')}</button>
           </div>
 
           <div class="pos-types" data-pos-types>
-            <button type="button" class="pos-type ${ticket.type === 'dine-in' ? 'is-active' : ''}" data-pos-type="dine-in">${icon('utensils', 17)}<span>Dine-in</span></button>
-            <button type="button" class="pos-type ${ticket.type === 'takeaway' ? 'is-active' : ''}" data-pos-type="takeaway">${icon('package', 17)}<span>Takeaway</span></button>
-            <button type="button" class="pos-type ${ticket.type === 'delivery' ? 'is-active' : ''}" data-pos-type="delivery">${icon('bike', 17)}<span>Delivery</span></button>
+            <button type="button" class="pos-type ${ticket.type === 'dine-in' ? 'is-active' : ''}" data-pos-type="dine-in">${icon('utensils', 17)}<span>${tt('Dine-in', 'في الصالة')}</span></button>
+            <button type="button" class="pos-type ${ticket.type === 'takeaway' ? 'is-active' : ''}" data-pos-type="takeaway">${icon('package', 17)}<span>${tt('Takeaway', 'تيك أواي')}</span></button>
+            <button type="button" class="pos-type ${ticket.type === 'delivery' ? 'is-active' : ''}" data-pos-type="delivery">${icon('bike', 17)}<span>${tt('Delivery', 'توصيل')}</span></button>
           </div>
 
           <div class="pos-customer">
             <div class="pos-customer__row">
-              <label class="pos-field"><span>Customer name</span><input class="pos-input" data-field="name" value="" placeholder="${ticket.type === 'delivery' ? 'Required' : 'Walk-in'}"></label>
-              <label class="pos-field"><span>Phone</span><input class="pos-input" data-field="phone" value="" placeholder="${ticket.type === 'delivery' ? 'Required' : 'Optional'}" inputmode="tel"></label>
+              <label class="pos-field"><span>${tt('Customer name', 'اسم العميل')}</span><input class="pos-input" data-field="name" value="" placeholder="${ticket.type === 'delivery' ? tt('Required', 'مطلوب') : tt('Walk-in', 'زائر')}"></label>
+              <label class="pos-field"><span>${tt('Phone', 'الهاتف')}</span><input class="pos-input" data-field="phone" value="" placeholder="${ticket.type === 'delivery' ? tt('Required', 'مطلوب') : tt('Optional', 'اختياري')}" inputmode="tel"></label>
             </div>
             <div class="pos-customer__delivery" data-delivery-block ${ticket.type === 'delivery' ? '' : 'hidden'}>
-              <label class="pos-field"><span>Delivery address</span><input class="pos-input" data-field="address" placeholder="Building, street, floor"></label>
-              <label class="pos-field pos-field--area"><span>Area</span>
+              <label class="pos-field"><span>${tt('Delivery address', 'عنوان التوصيل')}</span><input class="pos-input" data-field="address" placeholder="${tt('Building, street, floor', 'العمارة، الشارع، الدور')}"></label>
+              <label class="pos-field pos-field--area"><span>${tt('Area', 'المنطقة')}</span>
                 <select class="pos-input" data-field="area">
-                  ${restaurant.delivery.areas.map((a) => `<option value="${esc(a.name)}">${esc(a.name)} — ${money(a.fee)}</option>`).join('')}
+                  ${restaurant.delivery.areas.map((a) => `<option value="${esc(a.name)}">${esc(pickText(a, 'name'))} — ${money(restaurant.delivery.mode === 'flat' ? (Number(restaurant.delivery.flatFee) || 0) : a.fee)}</option>`).join('')}
                 </select>
               </label>
             </div>
@@ -109,23 +112,23 @@ export function renderPos(root) {
 
           <div class="pos-items" data-pos-items></div>
           <div class="pos-note">
-            <input class="pos-input" data-field="notes" placeholder="Ticket note (e.g. no spicy, extra napkins)">
+            <input class="pos-input" data-field="notes" placeholder="${tt('Ticket note (e.g. no spicy, extra napkins)', 'ملاحظة على التذكرة (مثال: بدون شطة، مناديل زيادة)')}">
           </div>
           <div class="pos-ticket__foot">
             <div class="pos-discount-line">
-              <button type="button" class="link-btn" data-add-discount>${icon('tag', 14)} Add discount</button>
+              <button type="button" class="link-btn" data-add-discount>${icon('tag', 14)} ${tt('Add discount', 'إضافة خصم')}</button>
               <span data-discount-chip></span>
             </div>
             <div class="pos-totals" data-pos-totals></div>
             <div class="pos-pay" data-pos-pay>
-              <button type="button" class="pos-pay-btn ${ticket.payment === 'cash' ? 'is-active' : ''}" data-pay="cash">${icon('cash', 18)} Cash</button>
-              <button type="button" class="pos-pay-btn ${ticket.payment === 'card' ? 'is-active' : ''}" data-pay="card">${icon('card', 18)} Card terminal</button>
+              <button type="button" class="pos-pay-btn ${ticket.payment === 'cash' ? 'is-active' : ''}" data-pay="cash">${icon('cash', 18)} ${tt('Cash', 'كاش')}</button>
+              <button type="button" class="pos-pay-btn ${ticket.payment === 'card' ? 'is-active' : ''}" data-pay="card">${icon('card', 18)} ${tt('Card terminal', 'ماكينة البطاقات')}</button>
             </div>
             <button type="button" class="pos-charge" data-pos-charge>
-              <span>Charge <strong data-charge-total>${money(0)}</strong></span>
+              <span>${tt('Charge', 'تحصيل')} <strong data-charge-total>${money(0)}</strong></span>
               ${icon('arrowRight', 20)}
             </button>
-            <p class="pos-footnote">${icon('shield', 12)} Payment recorded immediately against the open shift</p>
+            <p class="pos-footnote">${icon('shield', 12)} ${tt('Cash is recorded against the open shift. Card sales require terminal approval.', 'الكاش يُسجل على الوردية المفتوحة. مبيعات البطاقة تحتاج موافقة الماكينة.')}</p>
           </div>
         </aside>
       </main>
@@ -148,22 +151,25 @@ export function renderPos(root) {
     type: ticket.type,
     areaName: ticket.area,
     manualDiscount: ticket.discount,
+    channel: 'pos',
   });
 
   function paintShift() {
     const shift = getOpenShift();
     if (!shift) {
       shiftSlot.innerHTML = `
-        <span class="pos-shift pos-shift--closed">${icon('cash', 14)} No shift open</span>
-        <button type="button" class="pos-shift-btn" data-open-pos-shift>Open shift</button>
+        <span class="pos-shift pos-shift--closed">${icon('cash', 14)} ${tt('No shift open', 'لا توجد وردية مفتوحة')}</span>
+        <button type="button" class="pos-shift-btn" data-open-pos-shift>${tt('Open shift', 'فتح وردية')}</button>
       `;
       return;
     }
     const summary = getShiftSummary(shift);
+    const shiftStaff = getState().staff.find((s) => s.id === shift.staffId);
+    const shiftName = pickText(shiftStaff, 'name') || shift.staffName;
     shiftSlot.innerHTML = `
       <a href="#/admin/shifts" class="pos-shift">
-        <span class="live-pill live-pill--green"><span class="live-pill__dot"></span> Shift open</span>
-        <span>${esc(shift.staffName.split(' ')[0])} · expected <strong>${money(summary.expectedCash)}</strong></span>
+        <span class="live-pill live-pill--green"><span class="live-pill__dot"></span> ${tt('Shift open', 'الوردية مفتوحة')}</span>
+        <span>${esc(shiftName.split(' ')[0])} · ${tt('expected', 'المتوقع')} <strong>${money(summary.expectedCash)}</strong></span>
       </a>
     `;
   }
@@ -171,10 +177,10 @@ export function renderPos(root) {
   function paintCategories() {
     const all = getProducts();
     catsEl.innerHTML = `
-      <button type="button" class="pos-cat ${activeCat === 'all' ? 'is-active' : ''}" data-pos-cat="all">${icon('grid', 15)} All</button>
+      <button type="button" class="pos-cat ${activeCat === 'all' ? 'is-active' : ''}" data-pos-cat="all">${icon('grid', 15)} ${tt('All', 'الكل')}</button>
       ${categories.map((cat) => `
         <button type="button" class="pos-cat ${activeCat === cat.id ? 'is-active' : ''}" data-pos-cat="${esc(cat.id)}">
-          <img class="pos-cat__art" src="assets/img/food/${CATEGORY_ART[cat.id] || 'platter'}.svg" alt=""> ${esc(cat.name)}
+          <img class="pos-cat__art" src="assets/img/food/${CATEGORY_ART[cat.id] || 'platter'}.svg" alt=""> ${esc(pickText(cat, 'name'))}
         </button>
       `).join('')}
     `;
@@ -186,7 +192,7 @@ export function renderPos(root) {
       if (activeCat !== 'all' && p.categoryId !== activeCat) return false;
       if (search) {
         const cat = categories.find((c) => c.id === p.categoryId);
-        if (!`${p.name} ${p.description} ${cat?.name || ''}`.toLowerCase().includes(search.toLowerCase())) return false;
+        if (!`${p.name} ${p.nameAr || ''} ${p.description} ${p.descriptionAr || ''} ${cat?.name || ''} ${cat?.nameAr || ''}`.toLowerCase().includes(search.toLowerCase())) return false;
       }
       return true;
     });
@@ -194,15 +200,15 @@ export function renderPos(root) {
       <button type="button" class="pos-product ${!product.available ? 'is-unavailable' : ''}" data-pos-add="${esc(product.id)}" ${!product.available ? 'disabled' : ''}>
         <span class="pos-product__art tint--${esc(product.categoryId)}">
           <img src="${esc(product.image || `assets/img/food/${esc(product.art || 'kebda')}.svg`)}" alt="" loading="lazy">
-          ${product.options?.length ? `<span class="pos-product__options">${icon('edit', 11)} options</span>` : ''}
+          ${product.options?.length ? `<span class="pos-product__options">${icon('edit', 11)} ${tt('options', 'خيارات')}</span>` : ''}
           ${!product.available ? '<span class="pos-product__soldout">86</span>' : ''}
         </span>
         <span class="pos-product__body">
-          <strong>${esc(product.name)}</strong>
+          <strong>${esc(pickText(product, 'name'))}</strong>
           <span>${money(product.price)}</span>
         </span>
       </button>
-    `).join('') || '<div class="pos-grid__empty">No products match that search.</div>';
+    `).join('') || `<div class="pos-grid__empty">${tt('No products match that search.', 'لا توجد منتجات مطابقة.')}</div>`;
   }
 
   function paintItems() {
@@ -210,8 +216,8 @@ export function renderPos(root) {
       itemsEl.innerHTML = `
         <div class="pos-items__empty">
           <span>${icon('bag', 26)}</span>
-          <p>No items yet</p>
-          <small>Tap a product to start the ticket.</small>
+          <p>${tt('No items yet', 'لا توجد أصناف بعد')}</p>
+          <small>${tt('Tap a product to start the ticket.', 'اضغط على منتج لبدء التذكرة.')}</small>
         </div>
       `;
     } else {
@@ -220,7 +226,7 @@ export function renderPos(root) {
           <span class="pos-item__art"><img src="assets/img/food/${esc(item.art || 'kebda')}.svg" alt=""></span>
           <div class="pos-item__main">
             <div class="pos-item__top">
-              <strong>${esc(item.name)}</strong>
+              <strong>${esc(itemText(item))}</strong>
               <span>${money(item.lineTotal)}</span>
             </div>
             ${item.options?.length ? `<p class="pos-item__opts">${optionsSummary(item.options)}</p>` : ''}
@@ -231,7 +237,7 @@ export function renderPos(root) {
                 <span>${item.qty}</span>
                 <button type="button" data-pos-qty="inc" data-key="${esc(item.key)}">${icon('plus', 13)}</button>
               </div>
-              <button type="button" class="link-btn link-btn--muted" data-pos-remove="${esc(item.key)}">Remove</button>
+              <button type="button" class="link-btn link-btn--muted" data-pos-remove="${esc(item.key)}">${tt('Remove', 'إزالة')}</button>
             </div>
           </div>
         </div>
@@ -243,15 +249,15 @@ export function renderPos(root) {
   function paintTotals() {
     const q = quote();
     totalsEl.innerHTML = `
-      <div><span>Subtotal</span><span>${money(q.subtotal)}</span></div>
-      ${q.discount ? `<div class="is-discount"><span>Discount${q.discount.type === 'percent' ? ` (${q.discount.value}%)` : ''}</span><span>−${money(q.discount.amount)}</span></div>` : ''}
-      ${ticket.type === 'delivery' ? `<div><span>Delivery · ${esc(ticket.area)}</span><span>${q.deliveryFee ? money(q.deliveryFee) : 'Free'}</span></div>` : ''}
-      ${q.tax ? `<div><span>Tax</span><span>${money(q.tax)}</span></div>` : ''}
-      <div class="pos-totals__grand"><span>Total</span><strong>${money(q.total)}</strong></div>
+      <div><span>${tt('Subtotal', 'المجموع الفرعي')}</span><span>${money(q.subtotal)}</span></div>
+      ${q.discount ? `<div class="is-discount"><span>${tt('Discount', 'الخصم')}${q.discount.type === 'percent' ? ` (${q.discount.value}%)` : ''}</span><span>−${money(q.discount.amount)}</span></div>` : ''}
+      ${ticket.type === 'delivery' ? `<div><span>${tt('Delivery', 'التوصيل')} · ${esc(pickText(restaurant.delivery.areas.find((a) => a.name === ticket.area), 'name'))}</span><span>${q.deliveryFee ? money(q.deliveryFee) : tt('Free', 'مجاني')}</span></div>` : ''}
+      ${q.tax ? `<div><span>${tt('Tax', 'الضريبة')}</span><span>${money(q.tax)}</span></div>` : ''}
+      <div class="pos-totals__grand"><span>${tt('Total', 'الإجمالي')}</span><strong>${money(q.total)}</strong></div>
     `;
     chargeTotal.textContent = money(q.total);
     discountChip.innerHTML = ticket.discount
-      ? `<span class="discount-chip">${icon('tag', 12)} ${ticket.discount.type === 'percent' ? `${ticket.discount.value}%` : money(ticket.discount.value)} off <button type="button" data-remove-discount aria-label="Remove discount">${icon('x', 11)}</button></span>`
+      ? `<span class="discount-chip">${icon('tag', 12)} ${ticket.discount.type === 'percent' ? `${ticket.discount.value}%` : money(ticket.discount.value)} ${tt('off', 'خصم')} <button type="button" data-remove-discount aria-label="${tt('Remove discount', 'إزالة الخصم')}">${icon('x', 11)}</button></span>`
       : '';
     chargeBtn.disabled = !ticket.items.length;
   }
@@ -261,7 +267,7 @@ export function renderPos(root) {
     root.querySelectorAll('[data-pos-type]').forEach((btn) => btn.classList.toggle('is-active', btn.dataset.posType === type));
     deliveryBlock.hidden = type !== 'delivery';
     root.querySelectorAll('[data-field="name"], [data-field="phone"]').forEach((input) => {
-      input.placeholder = type === 'delivery' ? 'Required' : input.dataset.field === 'name' ? 'Walk-in' : 'Optional';
+      input.placeholder = type === 'delivery' ? tt('Required', 'مطلوب') : input.dataset.field === 'name' ? tt('Walk-in', 'زائر') : tt('Optional', 'اختياري');
     });
     paintTotals();
   }
@@ -278,6 +284,7 @@ export function renderPos(root) {
         key,
         productId: product.id,
         name: product.name,
+        nameAr: product.nameAr,
         art: product.art,
         qty,
         unitPrice,
@@ -287,7 +294,7 @@ export function renderPos(root) {
       });
     }
     paintItems();
-    toast(`${product.name} added`, { type: 'success' });
+    toast(tt(`${product.name} added`, `تمت إضافة ${itemText(product)}`), { type: 'success' });
   }
 
   paintShift();
@@ -316,7 +323,7 @@ export function renderPos(root) {
       const product = getProducts().find((p) => p.id === productBtn.dataset.posAdd);
       if (!product) return;
       if (!product.available) {
-        toast(`${product.name} is marked unavailable.`, { type: 'error' });
+        toast(tt(`${product.name} is marked unavailable.`, `${itemText(product)} غير متاح.`), { type: 'error' });
         return;
       }
       if (product.options?.length) {
@@ -349,7 +356,7 @@ export function renderPos(root) {
       ticket.notes = '';
       root.querySelector('[data-field="notes"]').value = '';
       paintItems();
-      toast('Ticket cleared.', { type: 'info' });
+      toast(tt('Ticket cleared.', 'تم مسح التذكرة.'), { type: 'info' });
       return;
     }
     const payBtn = event.target.closest('[data-pay]');
@@ -406,7 +413,7 @@ export function renderPos(root) {
               paintTotals();
             }
           }
-          toast(`Returning customer: ${customer.name}`, { type: 'success' });
+          toast(tt(`Returning customer: ${customer.name}`, `عميل عائد: ${customer.nameAr || customer.name}`), { type: 'success' });
         }
       }
     });
@@ -414,32 +421,33 @@ export function renderPos(root) {
 
   function openDiscountModal() {
     if (!can(role, 'discounts')) {
-      toast('You do not have permission to apply discounts.', { type: 'error' });
+      toast(tt('You do not have permission to apply discounts.', 'ليس لديك صلاحية تطبيق الخصومات.'), { type: 'error' });
       return;
     }
     const q = quote();
     openModal({
-      title: 'Apply a discount',
-      subtitle: `Subtotal ${money(q.subtotal)} · recorded in the audit log`,
+      title: tt('Apply a discount', 'تطبيق خصم'),
+      subtitle: tt(`Subtotal ${money(q.subtotal)} · recorded in the audit log`, `المجموع الفرعي ${money(q.subtotal)} · يُسجل في سجل النشاط`),
       size: 'sm',
       iconName: 'tag',
       body: `
         <form class="stack-form" data-discount-form>
           <div class="field-row">
-            <label class="field"><span>Discount type</span>
+            <label class="field"><span>${tt('Discount type', 'نوع الخصم')}</span>
               <select class="input" name="type">
-                <option value="percent">Percentage %</option>
-                <option value="fixed">Fixed EGP</option>
+                <option value="percent">${tt('Percentage %', 'نسبة مئوية %')}</option>
+                <option value="fixed">${tt('Fixed EGP', 'مبلغ ثابت ج.م')}</option>
               </select>
             </label>
-            <label class="field"><span>Value</span><input class="input" type="number" name="value" min="0" step="1" placeholder="0" required></label>
+            <label class="field"><span>${tt('Value', 'القيمة')}</span><input class="input" type="number" name="value" min="0" step="1" placeholder="0" required></label>
           </div>
           <div class="discount-presets">
             ${[5, 10, 15, 20].map((v) => `<button type="button" data-discount-preset="${v}">${v}%</button>`).join('')}
           </div>
+          <p class="form-hint">${icon('info', 14)} ${tt('Website coupons and offers cannot be applied at the POS. Use a staff-authorised discount instead.', 'كوبونات وعروض الموقع لا تنطبق على الكاشير. استخدم خصمًا مصرحًا به من الموظف.')}</p>
           <div class="modal-actions">
-            <button type="button" class="btn btn--ghost" data-close>Cancel</button>
-            <button type="submit" class="btn btn--primary">Apply discount</button>
+            <button type="button" class="btn btn--ghost" data-close>${tt('Cancel', 'إلغاء')}</button>
+            <button type="submit" class="btn btn--primary">${tt('Apply discount', 'تطبيق الخصم')}</button>
           </div>
         </form>
       `,
@@ -458,16 +466,16 @@ export function renderPos(root) {
           const data = new FormData(event.target);
           const value = Number(data.get('value'));
           if (!value || value <= 0) {
-            toast('Enter a discount value.', { type: 'error' });
+            toast(tt('Enter a discount value.', 'أدخل قيمة الخصم.'), { type: 'error' });
             return;
           }
           if (data.get('type') === 'percent' && value > 100) {
-            toast('Percentage cannot exceed 100%.', { type: 'error' });
+            toast(tt('Percentage cannot exceed 100%.', 'النسبة لا يمكن أن تتجاوز 100%.'), { type: 'error' });
             return;
           }
           ticket.discount = { type: String(data.get('type')), value };
           paintTotals();
-          toast('Discount applied.', { type: 'success' });
+          toast(tt('Discount applied.', 'تم تطبيق الخصم.'), { type: 'success' });
           closeModal();
         });
       },
@@ -476,12 +484,16 @@ export function renderPos(root) {
 
   function openChargeModal() {
     if (!ticket.items.length) {
-      toast('Add at least one item before charging.', { type: 'error' });
+      toast(tt('Add at least one item before charging.', 'أضف صنفًا واحدًا على الأقل قبل التحصيل.'), { type: 'error' });
+      return;
+    }
+    if (!can(role, 'payments')) {
+      toast(tt('You do not have permission to record payments.', 'ليس لديك صلاحية تسجيل المدفوعات.'), { type: 'error' });
       return;
     }
     const shift = getOpenShift();
     if (!shift) {
-      toast('Open a cashier shift before charging.', { type: 'info' });
+      toast(tt('Open a cashier shift before charging.', 'افتح وردية كاشير قبل التحصيل.'), { type: 'info' });
       openShiftModal({
         onOpened: () => {
           paintShift();
@@ -491,21 +503,21 @@ export function renderPos(root) {
       return;
     }
     if (role === 'cashier' && shift.staffId !== me?.id) {
-      toast('Another cashier has the open shift. Ask a manager to close it first.', { type: 'error' });
+      toast(tt('Another cashier has the open shift. Ask a manager to close it first.', 'يوجد كاشير آخر على الوردية. اطلب من المدير إغلاقها أولًا.'), { type: 'error' });
       return;
     }
     if (ticket.type === 'delivery') {
       if (!ticket.name.trim() || !ticket.phone.trim() || !ticket.address.trim()) {
-        toast('Delivery needs a name, phone and address.', { type: 'error' });
+        toast(tt('Delivery needs a name, phone and address.', 'التوصيل يحتاج اسمًا ورقم هاتف وعنوانًا.'), { type: 'error' });
         return;
       }
       if (normPhone(ticket.phone).length < 10) {
-        toast('Enter a valid phone number.', { type: 'error' });
+        toast(tt('Enter a valid phone number.', 'أدخل رقم هاتف صالحًا.'), { type: 'error' });
         return;
       }
     }
     if (ticket.phone && normPhone(ticket.phone).length < 10) {
-      toast('Enter a valid phone number.', { type: 'error' });
+      toast(tt('Enter a valid phone number.', 'أدخل رقم هاتف صالحًا.'), { type: 'error' });
       return;
     }
     const unavailable = ticket.items.find((item) => {
@@ -513,46 +525,68 @@ export function renderPos(root) {
       return !product || product.archived || !product.available;
     });
     if (unavailable) {
-      toast(`${unavailable.name} is marked unavailable. Remove it from the ticket first.`, { type: 'error' });
+      toast(tt(`${unavailable.name} is marked unavailable. Remove it from the ticket first.`, `${unavailable.name} غير متاح. أزله من التذكرة أولًا.`), { type: 'error' });
       return;
     }
     const q = quote();
     if (ticket.type === 'delivery' && !q.minOrderMet) {
-      toast(`Delivery minimum is ${money(q.minOrder)}. Add more items first.`, { type: 'error' });
+      toast(tt(`Delivery minimum is ${money(q.minOrder)}. Add more items first.`, `الحد الأدنى للتوصيل ${money(q.minOrder)}. أضف أصنافًا أولًا.`), { type: 'error' });
       return;
     }
-    const name = ticket.name.trim() || (ticket.type === 'dine-in' ? 'Dine-in guest' : 'Takeaway guest');
+    const name = ticket.name.trim() || (ticket.type === 'dine-in' ? tt('Dine-in guest', 'ضيف الصالة') : tt('Takeaway guest', 'ضيف تيك أواي'));
+    const isCard = ticket.payment === 'card';
+    const terminalRef = `PMT-${Date.now().toString(36).slice(-6).toUpperCase()}`;
     openModal({
-      title: 'Confirm sale',
-      subtitle: `${ticket.type === 'dine-in' ? 'Dine-in' : ticket.type === 'takeaway' ? 'Takeaway' : 'Delivery'} · ${ticket.payment === 'cash' ? 'Cash' : 'Card terminal'}`,
+      title: tt('Confirm sale', 'تأكيد البيع'),
+      subtitle: tt(`${ticket.type === 'dine-in' ? 'Dine-in' : ticket.type === 'takeaway' ? 'Takeaway' : 'Delivery'} · ${isCard ? 'Card terminal' : 'Cash'}`, `${ticket.type === 'dine-in' ? 'في الصالة' : ticket.type === 'takeaway' ? 'تيك أواي' : 'توصيل'} · ${isCard ? 'ماكينة البطاقات' : 'كاش'}`),
       size: 'sm',
       iconName: 'wallet',
       body: `
         <div class="charge-summary">
           <div class="charge-summary__customer">
             <span class="avatar">${esc(initials(name))}</span>
-            <div><strong>${esc(name)}</strong><span>${esc(fmtPhone(ticket.phone) || 'No phone')}${ticket.address ? ` · ${esc(ticket.address)}` : ''}</span></div>
+            <div><strong>${esc(name)}</strong><span>${esc(fmtPhone(ticket.phone) || tt('No phone', 'بدون هاتف'))}${ticket.address ? ` · ${esc(ticket.address)}` : ''}</span></div>
           </div>
           <ul class="charge-items">
-            ${ticket.items.map((item) => `<li><span>${item.qty}×</span><div><strong>${esc(item.name)}</strong>${item.options?.length ? `<small>${optionsSummary(item.options)}</small>` : ''}</div><span>${money(item.lineTotal)}</span></li>`).join('')}
+            ${ticket.items.map((item) => `<li><span>${item.qty}×</span><div><strong>${esc(itemText(item))}</strong>${item.options?.length ? `<small>${optionsSummary(item.options)}</small>` : ''}</div><span>${money(item.lineTotal)}</span></li>`).join('')}
           </ul>
           <div class="charge-totals">
-            <div><span>Subtotal</span><span>${money(q.subtotal)}</span></div>
-            ${q.discount ? `<div><span>Discount</span><span>−${money(q.discount.amount)}</span></div>` : ''}
-            ${q.deliveryFee ? `<div><span>Delivery</span><span>${money(q.deliveryFee)}</span></div>` : ''}
-            ${q.tax ? `<div><span>Tax</span><span>${money(q.tax)}</span></div>` : ''}
-            <div class="charge-totals__grand"><span>Charge</span><strong>${money(q.total)}</strong></div>
+            <div><span>${tt('Subtotal', 'المجموع الفرعي')}</span><span>${money(q.subtotal)}</span></div>
+            ${q.discount ? `<div><span>${tt('Discount', 'الخصم')}</span><span>−${money(q.discount.amount)}</span></div>` : ''}
+            ${q.deliveryFee ? `<div><span>${tt('Delivery', 'التوصيل')}</span><span>${money(q.deliveryFee)}</span></div>` : ''}
+            ${q.tax ? `<div><span>${tt('Tax', 'الضريبة')}</span><span>${money(q.tax)}</span></div>` : ''}
+            <div class="charge-totals__grand"><span>${tt('Charge', 'المطلوب')}</span><strong>${money(q.total)}</strong></div>
           </div>
-          <div class="charge-shift">${icon('cash', 14)} ${esc(shift.staffName)}'s shift · expected drawer after sale <strong>${money(getShiftSummary(shift).expectedCash + (ticket.payment === 'cash' ? q.total : 0))}</strong></div>
+          ${isCard ? `
+            <div class="terminal-demo">
+              <div class="terminal-demo__head">
+                <span>${icon('card', 16)} ${tt('Paymob terminal (demo)', 'ماكينة Paymob (تجريبي)')}</span>
+                <span class="badge badge--soft badge--amber">${tt('Terminal approval', 'موافقة الماكينة')}</span>
+              </div>
+              <label class="field"><span>${tt('Terminal payment reference', 'مرجع دفع الماكينة')}</span><input class="input" data-terminal-ref value="${terminalRef}" dir="ltr"></label>
+              <p class="form-hint">${icon('info', 14)} ${tt('The sale is only recorded as paid after you confirm the terminal approved it. A declined payment must not be marked paid.', 'البيع لا يُسجل مدفوعًا إلا بعد تأكيد موافقة الماكينة. الدفع المرفوض لا يُسجل مدفوعًا.')}</p>
+            </div>
+          ` : ''}
+          <div class="charge-shift">${icon('cash', 14)} ${tt(`${shift.staffName}'s shift · expected drawer after sale`, `وردية ${shift.staffName} · الدرج المتوقع بعد البيع`)} <strong>${money(getShiftSummary(shift).expectedCash + (ticket.payment === 'cash' ? q.total : 0))}</strong></div>
         </div>
         <div class="modal-actions">
-          <button type="button" class="btn btn--ghost" data-close>Back to ticket</button>
-          <button type="button" class="btn btn--primary" data-confirm-charge>${icon('check', 16)} Confirm ${money(q.total)}</button>
+          <button type="button" class="btn btn--ghost" data-close>${tt('Back to ticket', 'رجوع للتذكرة')}</button>
+          ${isCard ? `<button type="button" class="btn btn--danger-ghost" data-decline-charge>${icon('x', 15)} ${tt('Terminal declined', 'الماكينة رفضت')}</button>` : ''}
+          <button type="button" class="btn btn--primary" data-confirm-charge>${icon('check', 16)} ${isCard ? tt('Terminal approved', 'الماكينة وافقت') : tt('Confirm cash', 'تأكيد الكاش')} ${isCard ? '' : money(q.total)}</button>
         </div>
       `,
       onMount(overlay, closeModal) {
         overlay.querySelector('[data-close]').addEventListener('click', closeModal);
+        const decline = overlay.querySelector('[data-decline-charge]');
+        if (decline) {
+          decline.addEventListener('click', () => {
+            closeModal();
+            toast(tt('Terminal declined. No sale or payment was recorded.', 'الماكينة رفضت. لم يتم تسجيل بيع أو دفع.'), { type: 'error' });
+          });
+        }
         overlay.querySelector('[data-confirm-charge]').addEventListener('click', () => {
+          const refInput = overlay.querySelector('[data-terminal-ref]');
+          const ref = refInput ? String(refInput.value || '').trim() : '';
           let order;
           try {
             order = createOrder({
@@ -562,16 +596,17 @@ export function renderPos(root) {
               customer: { name, phone: ticket.phone, address: ticket.address, area: ticket.area, notes: ticket.notes },
               paymentMethod: ticket.payment,
               paymentStatus: 'paid',
+              terminalRef: isCard ? (ref || terminalRef) : '',
               manualDiscount: ticket.discount,
               shiftId: shift.id,
             });
           } catch (err) {
             console.error(err);
-            toast('Could not create the sale. Check the console.', { type: 'error' });
+            toast(tt('Could not create the sale. Check the console.', 'تعذر إنشاء البيع. راجع وحدة التحكم.'), { type: 'error' });
             return;
           }
           closeModal();
-          toast(`${order.number} charged — ${money(order.total)}`, { type: 'success' });
+          toast(tt(`${order.number} charged — ${money(order.total)}`, `تم تحصيل ${order.number} — ${money(order.total)}`), { type: 'success' });
           openSuccessModal(order);
           resetTicket();
         });
@@ -581,23 +616,24 @@ export function renderPos(root) {
 
   function openSuccessModal(order) {
     openModal({
-      title: 'Sale complete',
+      title: tt('Sale complete', 'تم البيع'),
       size: 'sm',
       iconName: 'checkCircle',
       body: `
         <div class="pos-success">
           <span class="success-check">${icon('check', 30)}</span>
           <h3>${esc(order.number)}</h3>
-          <p>${money(order.total)} · ${esc(order.payment.method === 'cash' ? 'Cash' : 'Card')} · ${esc(order.type)}</p>
+          <p>${money(order.total)} · ${esc(labelOf(PAYMENT_METHODS[order.payment.method], order.payment.method))} · ${esc(labelOf(ORDER_TYPES[order.type], order.type))}</p>
+          ${order.payment.terminalRef ? `<p class="pos-success__ref">${icon('card', 13)} ${tt('Terminal ref', 'مرجع الماكينة')}: ${esc(order.payment.terminalRef)}</p>` : ''}
           <div class="pos-success__actions">
-            <button type="button" class="btn btn--primary" data-print-sale>${icon('printer', 16)} Print receipt</button>
-            <button type="button" class="btn btn--ghost" data-close>New sale</button>
+            <button type="button" class="btn btn--primary" data-print-sale>${icon('printer', 16)} ${tt('Print both receipts', 'طباعة النسختين')}</button>
+            <button type="button" class="btn btn--ghost" data-close>${tt('New sale', 'بيع جديد')}</button>
           </div>
-          <a href="#/admin/orders" class="link-btn link-btn--muted">View in orders ${icon('arrowRight', 13)}</a>
+          <a href="#/admin/orders" class="link-btn link-btn--muted">${tt('View in orders', 'عرض في الطلبات')} ${icon('arrowRight', 13)}</a>
         </div>
       `,
       onMount(overlay, closeModal) {
-        overlay.querySelector('[data-print-sale]').addEventListener('click', () => printReceipt(order));
+        overlay.querySelector('[data-print-sale]').addEventListener('click', () => openReceiptOptions(order));
         overlay.querySelector('[data-close]').addEventListener('click', closeModal);
       },
     });
@@ -620,7 +656,7 @@ export function renderPos(root) {
   function openRecentOrders() {
     let recentSearch = '';
     const panel = openPanel({
-      title: 'Recent POS orders',
+      title: tt('Recent POS orders', 'طلبات الكاشير الأخيرة'),
       iconName: 'receipt',
       width: 'md',
       body: '<div data-recent-body></div>',
@@ -637,21 +673,26 @@ export function renderPos(root) {
           body.innerHTML = `
             <label class="search-field search-field--sm" style="margin-bottom:14px">
               ${icon('search', 15)}
-              <input type="search" placeholder="Search number or customer…" data-recent-search value="${esc(recentSearch)}">
+              <input type="search" placeholder="${tt('Search number or customer…', 'ابحث بالرقم أو العميل…')}" data-recent-search value="${esc(recentSearch)}">
             </label>
             <ul class="recent-pos-list">
               ${orders.map((order) => `
                 <li>
                   <div class="recent-pos-list__main">
                     <strong>${esc(order.number)}</strong>
-                    <span>${esc(fmtTime(order.createdAt))} · ${esc(order.type)} · ${esc(order.customer.name || 'Guest')}</span>
+                    <span>${esc(fmtTime(order.createdAt))} · ${esc(labelOf(ORDER_TYPES[order.type], order.type))} · ${esc(order.customer.name || tt('Guest', 'ضيف'))}</span>
+                    ${order.payment.terminalRef ? `<small class="recent-pos-list__ref">${icon('card', 11)} ${esc(order.payment.terminalRef)}</small>` : ''}
                   </div>
-                  <div class="recent-pos-list__mid">${statusBadge(order.status)}<strong>${money(order.total)}</strong></div>
-                  <button type="button" class="icon-btn icon-btn--sm" data-print-pos-order="${esc(order.id)}" title="Print receipt">${icon('printer', 15)}</button>
+                  <div class="recent-pos-list__mid">${statusBadge(order.status, { rejected: order.rejected })}${paymentBadge(order.payment.status)}<strong>${money(order.total)}</strong></div>
+                  <div class="recent-pos-list__actions">
+                    <button type="button" class="icon-btn icon-btn--sm" data-open-pos-order="${esc(order.id)}" title="${tt('Open order', 'فتح الطلب')}">${icon('eye', 15)}</button>
+                    <button type="button" class="icon-btn icon-btn--sm" data-print-pos-order="${esc(order.id)}" title="${tt('Print receipts', 'طباعة الإيصالات')}">${icon('printer', 15)}</button>
+                  </div>
                 </li>
-              `).join('') || '<li class="muted small">No POS orders found.</li>'}
+              `).join('') || `<li class="muted small">${tt('No POS orders found.', 'لا توجد طلبات كاشير.')}</li>`}
             </ul>
-            <a href="#/admin/orders" class="link-btn link-btn--muted">Open full order history ${icon('arrowRight', 13)}</a>
+            <p class="table-note">${icon('info', 13)} ${tt('Managers and owners can cancel or refund from the order details. Cashiers can request a cancellation for manager review.', 'المدير والمالك يمكنهما الإلغاء أو الاسترداد من تفاصيل الطلب. الكاشير يمكنه طلب إلغاء لمراجعة المدير.')}</p>
+            <a href="#/admin/orders" class="link-btn link-btn--muted">${tt('Open full order history', 'فتح سجل الطلبات الكامل')} ${icon('arrowRight', 13)}</a>
           `;
           body.querySelector('[data-recent-search]')?.addEventListener('input', (event) => {
             recentSearch = event.target.value;
@@ -667,7 +708,12 @@ export function renderPos(root) {
           const printBtn = event.target.closest('[data-print-pos-order]');
           if (printBtn) {
             const order = getOrders().find((o) => o.id === printBtn.dataset.printPosOrder);
-            if (order) printReceipt(order);
+            if (order) openReceiptOptions(order);
+            return;
+          }
+          const openBtn = event.target.closest('[data-open-pos-order]');
+          if (openBtn) {
+            openOrderDrawer(openBtn.dataset.openPosOrder);
           }
         });
       },

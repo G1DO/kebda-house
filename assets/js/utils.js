@@ -1,10 +1,21 @@
-const nf = new Intl.NumberFormat('en-EG', { maximumFractionDigits: 2 });
-const nfInt = new Intl.NumberFormat('en-EG', { maximumFractionDigits: 0 });
-const timeFmt = new Intl.DateTimeFormat('en-EG', { hour: 'numeric', minute: '2-digit' });
-const dateFmt = new Intl.DateTimeFormat('en-EG', { weekday: 'short', day: 'numeric', month: 'short' });
-const fullDateFmt = new Intl.DateTimeFormat('en-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-const shortDateFmt = new Intl.DateTimeFormat('en-EG', { day: 'numeric', month: 'short' });
-const monthFmt = new Intl.DateTimeFormat('en-EG', { month: 'short', year: 'numeric' });
+import { isArabic, langLocale, tt } from './i18n.js';
+
+const formatterCache = new Map();
+
+function cachedFormatter(key, factory) {
+  if (!formatterCache.has(key)) formatterCache.set(key, factory());
+  return formatterCache.get(key);
+}
+
+function numberFormatter(maximumFractionDigits = 2) {
+  const locale = langLocale();
+  return cachedFormatter(`num:${locale}:${maximumFractionDigits}`, () => new Intl.NumberFormat(locale, { maximumFractionDigits }));
+}
+
+function dateFormatter(options, name) {
+  const locale = langLocale();
+  return cachedFormatter(`date:${locale}:${name}`, () => new Intl.DateTimeFormat(locale, options));
+}
 
 export function esc(value) {
   return String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -12,16 +23,18 @@ export function esc(value) {
 
 export function money(value) {
   const n = Number(value) || 0;
-  return `EGP ${nf.format(Math.round(n * 100) / 100)}`;
+  const formatted = numberFormatter(2).format(Math.round(n * 100) / 100);
+  return isArabic() ? `${formatted} ج.م` : `EGP ${formatted}`;
 }
 
 export function moneyShort(value) {
   const n = Number(value) || 0;
-  return `EGP ${nfInt.format(n)}`;
+  const formatted = numberFormatter(0).format(n);
+  return isArabic() ? `${formatted} ج.م` : `EGP ${formatted}`;
 }
 
 export function num(value) {
-  return nfInt.format(Number(value) || 0);
+  return numberFormatter(0).format(Number(value) || 0);
 }
 
 export function pct(value, digits = 0) {
@@ -61,43 +74,44 @@ export function addDays(date, days) {
 
 export function fmtTime(date) {
   if (!date) return '—';
-  return timeFmt.format(new Date(date));
+  return dateFormatter({ hour: 'numeric', minute: '2-digit' }, 'time').format(new Date(date));
 }
 
 export function fmtDate(date) {
   if (!date) return '—';
-  return dateFmt.format(new Date(date));
+  return dateFormatter({ weekday: 'short', day: 'numeric', month: 'short' }, 'date').format(new Date(date));
 }
 
 export function fmtFullDate(date = new Date()) {
-  return fullDateFmt.format(new Date(date));
+  return dateFormatter({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }, 'full').format(new Date(date));
 }
 
 export function fmtShortDate(date) {
   if (!date) return '—';
-  return shortDateFmt.format(new Date(date));
+  return dateFormatter({ day: 'numeric', month: 'short' }, 'short').format(new Date(date));
 }
 
 export function fmtMonth(date) {
-  return monthFmt.format(new Date(date));
+  return dateFormatter({ month: 'short', year: 'numeric' }, 'month').format(new Date(date));
 }
 
 export function fmtDateTime(date) {
   if (!date) return '—';
-  return `${dateFmt.format(new Date(date))} · ${timeFmt.format(new Date(date))}`;
+  const d = new Date(date);
+  return `${dateFormatter({ weekday: 'short', day: 'numeric', month: 'short' }, 'date').format(d)} · ${dateFormatter({ hour: 'numeric', minute: '2-digit' }, 'time').format(d)}`;
 }
 
 export function timeAgo(date) {
   if (!date) return '—';
   const diff = Date.now() - new Date(date).getTime();
   const sec = Math.max(0, Math.floor(diff / 1000));
-  if (sec < 45) return 'just now';
+  if (sec < 45) return tt('just now', 'الآن');
   const min = Math.floor(sec / 60);
-  if (min < 60) return `${min}m ago`;
+  if (min < 60) return tt(`${min}m ago`, `قبل ${min} د`);
   const hrs = Math.floor(min / 60);
-  if (hrs < 24) return `${hrs}h ago`;
+  if (hrs < 24) return tt(`${hrs}h ago`, `قبل ${hrs} س`);
   const days = Math.floor(hrs / 24);
-  if (days < 7) return `${days}d ago`;
+  if (days < 7) return tt(`${days}d ago`, `قبل ${days} يوم`);
   return fmtShortDate(date);
 }
 
@@ -107,15 +121,15 @@ export function minutesSince(date) {
 
 export function fmtDuration(mins) {
   const m = Math.max(0, Math.round(mins));
-  if (m < 60) return `${m} min`;
+  if (m < 60) return tt(`${m} min`, `${m} دقيقة`);
   const h = Math.floor(m / 60);
   const rem = m % 60;
-  return rem ? `${h}h ${rem}m` : `${h}h`;
+  return rem ? tt(`${h}h ${rem}m`, `${h} س ${rem} د`) : tt(`${h}h`, `${h} ساعة`);
 }
 
 export function fmtWaiting(date) {
   const m = minutesSince(date);
-  if (m < 1) return '< 1 min';
+  if (m < 1) return tt('< 1 min', 'أقل من دقيقة');
   return fmtDuration(m);
 }
 
@@ -252,11 +266,11 @@ export function matchSearch(haystack, needle) {
 
 export function greeting() {
   const h = new Date().getHours();
-  if (h < 12) return 'Good morning';
-  if (h < 18) return 'Good afternoon';
-  return 'Good evening';
+  if (h < 12) return tt('Good morning', 'صباح الخير');
+  if (h < 18) return tt('Good afternoon', 'مساء الخير');
+  return tt('Good evening', 'مساء الخير');
 }
 
 export function weekdayName(date) {
-  return new Intl.DateTimeFormat('en-EG', { weekday: 'short' }).format(new Date(date));
+  return dateFormatter({ weekday: 'short' }, 'weekday').format(new Date(date));
 }

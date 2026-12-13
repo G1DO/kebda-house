@@ -1,7 +1,8 @@
 import { icon } from './icons.js';
 import { openPanel, toast, optionsSummary } from './ui.js';
-import { getProducts } from './store.js';
+import { getProducts, getRestaurant, getActiveOffers } from './store.js';
 import { esc, money, safeGet, safeSet, sum } from './utils.js';
+import { itemText, itemOptionText, pickText, tt } from './i18n.js';
 
 const CART_KEY = 'kebda_house_cart_v1';
 let panelOpen = false;
@@ -41,8 +42,8 @@ export function cartItemCount() {
 }
 
 export function addToCart({ product, selectedOptions = [], qty = 1, notes = '' }) {
-  if (!product || !product.available || product.archived) {
-    toast('This item is currently unavailable.', { type: 'error' });
+  if (!product || !product.available || product.hidden || product.archived) {
+    toast(tt('This item is currently unavailable.', 'هذا الصنف غير متاح حاليًا.'), { type: 'error' });
     return null;
   }
   const cart = read();
@@ -58,6 +59,7 @@ export function addToCart({ product, selectedOptions = [], qty = 1, notes = '' }
       key,
       productId: product.id,
       name: product.name,
+      nameAr: product.nameAr,
       art: product.art,
       qty,
       unitPrice,
@@ -67,7 +69,7 @@ export function addToCart({ product, selectedOptions = [], qty = 1, notes = '' }
     });
   }
   write(cart);
-  toast(`${product.name} added to cart`, { type: 'success' });
+  toast(tt(`${product.name} added to cart`, `تمت إضافة ${itemText(product)} إلى السلة`), { type: 'success' });
   return cart;
 }
 
@@ -102,13 +104,20 @@ export function syncCartPrices() {
     const options = (item.options || []).map((option) => {
       const group = product.options?.find((g) => g.id === option.groupId);
       const choice = group?.choices.find((c) => c.id === option.choiceId);
-      return choice ? { ...option, choiceName: choice.name, price: choice.price } : option;
+      return choice ? {
+        ...option,
+        groupName: group.name,
+        groupNameAr: group.nameAr,
+        choiceName: choice.name,
+        choiceNameAr: choice.nameAr,
+        price: choice.price,
+      } : option;
     });
     const unitPrice = product.price + sum(options, (o) => o.price);
     const lineTotal = Math.round(unitPrice * item.qty * 100) / 100;
     if (unitPrice !== item.unitPrice || lineTotal !== item.lineTotal || product.name !== item.name) {
       changed = true;
-      return { ...item, name: product.name, art: product.art, unitPrice, lineTotal, options };
+      return { ...item, name: product.name, nameAr: product.nameAr, art: product.art, unitPrice, lineTotal, options };
     }
     return item;
   });
@@ -124,18 +133,18 @@ function itemRow(item) {
       </div>
       <div class="cart-item__main">
         <div class="cart-item__top">
-          <strong>${esc(item.name)}</strong>
+          <strong>${esc(itemText(item))}</strong>
           <span>${money(item.lineTotal)}</span>
         </div>
         ${item.options?.length ? `<p class="cart-item__opts">${optionsSummary(item.options)}</p>` : ''}
         ${item.notes ? `<p class="cart-item__opts">“${esc(item.notes)}”</p>` : ''}
         <div class="cart-item__bottom">
           <div class="stepper stepper--sm">
-            <button type="button" data-cart-action="dec" data-key="${esc(item.key)}" aria-label="Decrease quantity">${icon('minus', 14)}</button>
+            <button type="button" data-cart-action="dec" data-key="${esc(item.key)}" aria-label="${tt('Decrease quantity', 'تقليل الكمية')}">${icon('minus', 14)}</button>
             <span>${item.qty}</span>
-            <button type="button" data-cart-action="inc" data-key="${esc(item.key)}" aria-label="Increase quantity">${icon('plus', 14)}</button>
+            <button type="button" data-cart-action="inc" data-key="${esc(item.key)}" aria-label="${tt('Increase quantity', 'زيادة الكمية')}">${icon('plus', 14)}</button>
           </div>
-          <button type="button" class="link-btn link-btn--muted" data-cart-action="remove" data-key="${esc(item.key)}">Remove</button>
+          <button type="button" class="link-btn link-btn--muted" data-cart-action="remove" data-key="${esc(item.key)}">${tt('Remove', 'إزالة')}</button>
         </div>
       </div>
     </li>
@@ -144,28 +153,46 @@ function itemRow(item) {
 
 function drawerBody() {
   const cart = read();
-  const restaurantNote = 'Delivery fee is calculated at checkout based on your area.';
+  const restaurant = getRestaurant();
+  const subtotal = cartSubtotal();
+  const offers = getActiveOffers();
+  const freeOver = Number(restaurant.delivery?.freeOver) || 0;
+  const remainingForFree = freeOver > subtotal ? freeOver - subtotal : 0;
+  const restaurantNote = tt('Delivery fee is calculated at checkout based on your area.', 'رسوم التوصيل تُحسب عند إتمام الطلب حسب منطقتك.');
   if (!cart.items.length) {
     return `
       <div class="cart-empty">
         <span class="cart-empty__icon">${icon('bag', 30)}</span>
-        <h3>Your cart is empty</h3>
-        <p>Add some kebda, sausage or hawawshi to get started.</p>
-        <a class="btn btn--primary" href="#/menu" data-cart-close>Browse the menu ${icon('arrowRight', 16)}</a>
+        <h3>${tt('Your cart is empty', 'سلتك فارغة')}</h3>
+        <p>${tt('Add some kebda, sausage or hawawshi to get started.', 'أضف كبدة أو سجق أو هواوشي للبدء.')}</p>
+        <a class="btn btn--primary" href="#/menu" data-cart-close>${tt('Browse the menu', 'تصفح المنيو')} ${icon('arrowRight', 16)}</a>
       </div>
     `;
   }
   return `
     <div class="cart-drawer">
-      <p class="cart-drawer__note">${icon('bike', 15)} Freshly made to order · ${esc(restaurantNote)}</p>
+      <p class="cart-drawer__note">${icon('bike', 15)} ${tt('Freshly made to order', 'طازج عند الطلب')} · ${esc(restaurantNote)}</p>
       <ul class="cart-list">${cart.items.map(itemRow).join('')}</ul>
       <div class="cart-summary">
-        <div><span>Subtotal</span><strong>${money(cartSubtotal())}</strong></div>
-        <p>Delivery fee, discounts and taxes are calculated at checkout.</p>
+        <div><span>${tt('Subtotal', 'المجموع الفرعي')}</span><strong>${money(subtotal)}</strong></div>
+        ${freeOver ? `<p class="cart-delivery-progress ${remainingForFree ? '' : 'is-unlocked'}">${icon(remainingForFree ? 'bike' : 'checkCircle', 14)} ${remainingForFree ? tt(`Add ${money(remainingForFree)} for free delivery`, `أضف ${money(remainingForFree)} للحصول على توصيل مجاني`) : tt('Free delivery unlocked', 'حصلت على توصيل مجاني')}</p>` : ''}
+        ${offers.length ? `
+          <div class="cart-offers">
+            <p class="cart-offers__title">${icon('tag', 13)} ${tt('Website offers', 'عروض الموقع')}</p>
+            ${offers.slice(0, 2).map((offer) => {
+              const eligible = subtotal >= offer.minOrder;
+              const estimate = eligible
+                ? (offer.type === 'percent' ? Math.round(subtotal * (Math.min(100, offer.value) / 100) * 100) / 100 : Math.min(offer.value, subtotal))
+                : 0;
+              return `<div class="cart-offer"><span><strong>${esc(offer.code)}</strong> · ${esc(pickText(offer, 'title') || pickText(offer, 'description'))}</span><small>${eligible ? `−${money(estimate)}` : tt(`Min ${money(offer.minOrder)}`, `الحد الأدنى ${money(offer.minOrder)}`)}</small></div>`;
+            }).join('')}
+          </div>
+        ` : ''}
+        <p>${tt('Delivery fee, discounts and taxes are calculated at checkout.', 'رسوم التوصيل والخصومات والضرائب تُحسب عند إتمام الطلب.')}</p>
         <a href="#/checkout" class="btn btn--primary btn--block" data-cart-close>
-          Continue to checkout ${icon('arrowRight', 17)}
+          ${tt('Continue to checkout', 'إتمام الطلب')} ${icon('arrowRight', 17)}
         </a>
-        <a href="#/menu" class="link-btn link-btn--muted" data-cart-close>Keep browsing</a>
+        <a href="#/menu" class="link-btn link-btn--muted" data-cart-close>${tt('Keep browsing', 'تابع التصفح')}</a>
       </div>
     </div>
   `;
@@ -176,7 +203,7 @@ export function openCartDrawer() {
   panelOpen = true;
   let detach = null;
   const panel = openPanel({
-    title: 'Your cart',
+    title: tt('Your cart', 'سلتك'),
     iconName: 'bag',
     body: drawerBody(),
     onMount(overlay, close) {
@@ -195,7 +222,7 @@ export function openCartDrawer() {
           if (cartAction === 'dec') updateCartQty(key, -1);
           if (cartAction === 'remove') {
             removeCartItem(key);
-            toast('Item removed from cart', { type: 'info' });
+            toast(tt('Item removed from cart', 'تمت إزالة الصنف من السلة'), { type: 'info' });
           }
           return;
         }

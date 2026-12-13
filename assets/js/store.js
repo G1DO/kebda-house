@@ -5,8 +5,10 @@ import {
   SESSION_KEY,
   STATUS,
   can,
+  SOURCES,
 } from './data.js';
 import { normPhone, nowIso, uid, sum } from './utils.js';
+import { tt } from './i18n.js';
 
 let state = loadState();
 const subscribers = new Set();
@@ -26,7 +28,7 @@ function loadState() {
       return seed;
     }
     const parsed = JSON.parse(raw);
-    return parsed && parsed.version === 1 ? parsed : createSeedState();
+    return parsed && parsed.version === 3 ? parsed : createSeedState();
   } catch {
     return createSeedState();
   }
@@ -62,6 +64,18 @@ function commit(meta) {
   state.rev = (state.rev || 0) + 1;
   persist();
   publish(meta);
+}
+
+function deny(capability, english, arabic) {
+  const staff = currentStaff();
+  if (staff && can(staff.role, capability)) return null;
+  return { ok: false, message: tt(english, arabic) };
+}
+
+function staffFor(capabilities = []) {
+  const staff = currentStaff();
+  if (!staff) return null;
+  return capabilities.some((cap) => can(staff.role, cap)) ? staff : null;
 }
 
 if (channel) {
@@ -110,13 +124,19 @@ export function getRestaurant() {
   return state.restaurant;
 }
 
-export function getCategories({ visibleOnly = false } = {}) {
-  const cats = [...state.categories].sort((a, b) => a.sort - b.sort);
+export function getCategories({ visibleOnly = false, includeArchived = false } = {}) {
+  const cats = [...state.categories]
+    .filter((c) => includeArchived || !c.archived)
+    .sort((a, b) => a.sort - b.sort);
   return visibleOnly ? cats.filter((c) => c.visible) : cats;
 }
 
 export function getProducts({ includeArchived = false } = {}) {
-  return state.products.filter((p) => includeArchived || !p.archived);
+  const archivedCategories = new Set(
+    state.categories.filter((c) => c.archived).map((c) => c.id)
+  );
+  return state.products.filter((p) => (includeArchived || !p.archived)
+    && (includeArchived || !archivedCategories.has(p.categoryId)));
 }
 
 export function getProduct(id) {
@@ -182,15 +202,15 @@ export function currentStaff() {
 export function login(phone, password) {
   const normalized = normPhone(phone);
   const staff = state.staff.find((s) => normPhone(s.phone) === normalized);
-  if (!staff) return { ok: false, message: 'No staff account matches that phone number.' };
-  if (!staff.active) return { ok: false, message: 'This staff account is disabled. Contact the owner.' };
-  if (staff.password !== password) return { ok: false, message: 'Incorrect password. Try again.' };
+  if (!staff) return { ok: false, message: tt('No staff account matches that phone number.', 'لا يوجد حساب موظف بهذا رقم الهاتف.') };
+  if (!staff.active) return { ok: false, message: tt('This staff account is disabled. Contact the owner.', 'هذا الحساب معطل. تواصل مع المالك.') };
+  if (staff.password !== password) return { ok: false, message: tt('Incorrect password. Try again.', 'كلمة المرور غير صحيحة. حاول مرة أخرى.') };
   try {
     localStorage.setItem(SESSION_KEY, staff.id);
   } catch {
-    return { ok: false, message: 'This browser is blocking local storage.' };
+    return { ok: false, message: tt('This browser is blocking local storage.', 'المتصفح يمنع التخزين المحلي.') };
   }
-  addAuditEntry('auth.login', `${staff.name} signed in`);
+  addAuditEntry('auth.login', `${staff.name} signed in`, `تسجيل دخول ${staff.nameAr || staff.name}`);
   persist();
   publish({ type: 'auth' });
   return { ok: true, staff };
@@ -198,7 +218,7 @@ export function login(phone, password) {
 
 export function logout() {
   const staff = currentStaff();
-  if (staff) addAuditEntry('auth.logout', `${staff.name} signed out`);
+  if (staff) addAuditEntry('auth.logout', `${staff.name} signed out`, `تسجيل خروج ${staff.nameAr || staff.name}`);
   persist();
   try {
     localStorage.removeItem(SESSION_KEY);
@@ -213,7 +233,29 @@ export function canCurrent(capability) {
   return !!staff && can(staff.role, capability);
 }
 
-export function addAuditEntry(action, details) {
+export function getErrors() {
+  return [...(state.errors || [])].sort((a, b) => new Date(b.at) - new Date(a.at));
+}
+
+export function addErrorRecord(message, context = '') {
+  state.errors = state.errors || [];
+  state.errors.unshift({
+    id: uid('err'),
+    at: nowIso(),
+    message: String(message || 'Unknown error').slice(0, 300),
+    context: String(context || '').slice(0, 300),
+    actor: currentStaff()?.name || 'System',
+  });
+  state.errors = state.errors.slice(0, 50);
+  persist();
+}
+
+export function clearErrorRecords() {
+  state.errors = [];
+  commit({ type: 'errors.cleared' });
+}
+
+export function addAuditEntry(action, details, detailsAr = '') {
   const staff = currentStaff();
   state.audit.unshift({
     id: uid('audit'),
@@ -222,34 +264,44 @@ export function addAuditEntry(action, details) {
     role: staff?.role || 'system',
     action,
     details,
+    detailsAr,
   });
   state.audit = state.audit.slice(0, 250);
 }
 
-function auditAndCommit(action, details, meta) {
-  addAuditEntry(action, details);
-  commit(meta);
-}
+
 
 export function validateCoupon(code, subtotal) {
   const clean = String(code || '').trim().toUpperCase();
-  if (!clean) return { ok: false, message: 'Enter a coupon code.', coupon: null, amount: 0 };
+  if (!clean) return { ok: false, message: tt('Enter a coupon code.', 'أدخل كود الخصم.'), coupon: null, amount: 0 };
   const coupon = state.coupons.find((c) => c.code.toUpperCase() === clean);
-  if (!coupon) return { ok: false, message: 'That coupon code was not found.', coupon: null, amount: 0 };
-  if (!coupon.active) return { ok: false, message: 'This coupon is not active.', coupon, amount: 0 };
+  if (!coupon) return { ok: false, message: tt('That coupon code was not found.', 'كود الخصم غير موجود.'), coupon: null, amount: 0 };
+  if (!coupon.active) return { ok: false, message: tt('This coupon is not active.', 'هذا الكوبون غير مفعّل.'), coupon, amount: 0 };
   if (coupon.expiresAt && new Date(coupon.expiresAt).getTime() < Date.now()) {
-    return { ok: false, message: 'This coupon has expired.', coupon, amount: 0 };
+    return { ok: false, message: tt('This coupon has expired.', 'انتهت صلاحية هذا الكوبون.'), coupon, amount: 0 };
   }
   if (subtotal < coupon.minOrder) {
-    return { ok: false, message: `Minimum order for ${coupon.code} is EGP ${coupon.minOrder}.`, coupon, amount: 0 };
+    return {
+      ok: false,
+      message: tt(`Minimum order for ${coupon.code} is EGP ${coupon.minOrder}.`, `الحد الأدنى لاستخدام ${coupon.code} هو ${coupon.minOrder} ج.م.`),
+      coupon,
+      amount: 0,
+    };
   }
   const amount = coupon.type === 'percent'
     ? Math.round(subtotal * (Math.min(100, coupon.value) / 100) * 100) / 100
     : Math.min(coupon.value, subtotal);
-  return { ok: true, message: `${coupon.code} applied`, coupon, amount };
+  return { ok: true, message: tt(`${coupon.code} applied`, `تم تطبيق ${coupon.code}`), coupon, amount };
 }
 
-export function quoteOrder({ items, type, areaName, couponCode, taxRate, manualDiscount }) {
+export function getActiveOffers() {
+  return state.coupons
+    .filter((c) => c.showOnWebsite !== false && c.active)
+    .filter((c) => !c.expiresAt || new Date(c.expiresAt).getTime() > Date.now())
+    .sort((a, b) => (a.minOrder || 0) - (b.minOrder || 0));
+}
+
+export function quoteOrder({ items, type, areaName, couponCode, taxRate, manualDiscount, channel = 'website' }) {
   const subtotal = Math.round(sum(items, (i) => i.lineTotal) * 100) / 100;
   let discount = null;
   const manualValue = Number(manualDiscount?.value) || 0;
@@ -259,11 +311,12 @@ export function quoteOrder({ items, type, areaName, couponCode, taxRate, manualD
       : Math.min(manualValue, subtotal);
     discount = {
       code: 'POS DISCOUNT',
+      codeAr: 'خصم كاشير',
       type: manualDiscount.type === 'percent' ? 'percent' : 'fixed',
       value: manualValue,
       amount,
     };
-  } else if (couponCode) {
+  } else if (couponCode && channel === 'website') {
     const result = validateCoupon(couponCode, subtotal);
     if (result.ok) {
       discount = {
@@ -277,8 +330,12 @@ export function quoteOrder({ items, type, areaName, couponCode, taxRate, manualD
   const restaurant = state.restaurant;
   let deliveryFee = 0;
   if (type === 'delivery') {
-    const area = restaurant.delivery.areas.find((a) => a.name === areaName) || restaurant.delivery.areas[0];
-    deliveryFee = area?.fee || 0;
+    if (restaurant.delivery.mode === 'flat') {
+      deliveryFee = Number(restaurant.delivery.flatFee) || 0;
+    } else {
+      const area = restaurant.delivery.areas.find((a) => a.name === areaName) || restaurant.delivery.areas[0];
+      deliveryFee = area?.fee || 0;
+    }
     if (restaurant.delivery.freeOver > 0 && subtotal >= restaurant.delivery.freeOver) deliveryFee = 0;
   }
   const taxable = Math.max(0, subtotal - (discount?.amount || 0)) + deliveryFee;
@@ -295,7 +352,7 @@ function mergeLatestOrders() {
     const raw = localStorage.getItem(DB_KEY);
     if (!raw) return;
     const latest = JSON.parse(raw);
-    if (!latest || latest.version !== 1) return;
+    if (!latest || latest.version !== 3) return;
     const ids = new Set(state.orders.map((o) => o.id));
     (latest.orders || []).forEach((order) => {
       if (!ids.has(order.id)) {
@@ -310,45 +367,80 @@ function mergeLatestOrders() {
 }
 
 export function createOrder(input) {
+  if (input.source === 'pos') {
+    const denied = deny('pos', 'You do not have permission to create POS sales.', 'ليس لديك صلاحية تسجيل مبيعات الكاشير.');
+    if (denied) throw new Error(denied.message);
+  }
+  if (input.source === 'talabat' && !staffFor(['orders_manage', 'settings_view'])) {
+    throw new Error(tt('Only a manager or owner can import Talabat orders.', 'المدير أو المالك فقط يمكنه استيراد طلبات طلبات.'));
+  }
   mergeLatestOrders();
   const staff = currentStaff();
   const restaurant = state.restaurant;
-  const items = input.items.map((item) => ({
-    productId: item.productId,
-    name: item.name,
-    art: item.art,
-    qty: Math.max(1, Number(item.qty) || 1),
-    options: item.options || [],
-    unitPrice: Number(item.unitPrice) || 0,
-    lineTotal: Number(item.lineTotal) || 0,
-    notes: item.notes || '',
-  }));
+  const items = input.items.map((item) => {
+    const product = state.products.find((p) => p.id === item.productId);
+    return {
+      productId: item.productId,
+      name: item.name,
+      nameAr: item.nameAr || product?.nameAr || '',
+      art: item.art,
+      qty: Math.max(1, Number(item.qty) || 1),
+      options: (item.options || []).map((option) => {
+        const group = product?.options?.find((g) => g.id === option.groupId);
+        const choice = group?.choices?.find((c) => c.id === option.choiceId);
+        return {
+          ...option,
+          groupNameAr: option.groupNameAr || group?.nameAr || '',
+          choiceNameAr: option.choiceNameAr || choice?.nameAr || '',
+        };
+      }),
+      unitPrice: Number(item.unitPrice) || 0,
+      lineTotal: Number(item.lineTotal) || 0,
+      notes: item.notes || '',
+    };
+  });
   const totals = quoteOrder({
     items,
     type: input.type,
     areaName: input.area,
     couponCode: input.couponCode,
     manualDiscount: input.manualDiscount,
+    channel: input.source,
   });
   const now = nowIso();
+  if (input.sourceRef) {
+    const duplicate = state.orders.find((o) => o.sourceRef && o.sourceRef === input.sourceRef);
+    if (duplicate) {
+      throw new Error(tt(`Talabat order ${input.sourceRef} was already imported as ${duplicate.number}.`, `طلب طلبات ${input.sourceRef} تم استيراده بالفعل برقم ${duplicate.number}.`));
+    }
+  }
   state.counters.order = (state.counters.order || 1000) + 1;
   const number = `KB-${state.counters.order}`;
   const openShift = getOpenShift();
   const paymentMethod = input.paymentMethod || 'cash';
   const paymentStatus = input.paymentStatus
-    || (input.source === 'pos' ? 'paid' : (paymentMethod === 'online' ? 'paid' : 'pending'));
+    || (paymentMethod === 'cash' && input.source === 'website' ? 'pending' : input.source === 'website' && paymentMethod === 'online' ? 'pending' : 'paid');
+  const area = restaurant.delivery.areas.find((a) => a.name === input.customer?.area);
+  const sourceRef = input.sourceRef || '';
+  const transactionRef = input.terminalRef
+    || (paymentMethod === 'online' && paymentStatus === 'paid' ? `PAY-${number.replace('KB-', '')}-${Math.floor(Math.random() * 900 + 100)}` : '');
   const order = {
     id: uid('order'),
     number,
     createdAt: now,
     source: input.source,
+    sourceRef,
     type: input.type,
     customer: {
       name: (input.customer?.name || '').trim(),
+      nameAr: (input.customer?.nameAr || '').trim(),
       phone: normPhone(input.customer?.phone),
       address: input.type === 'delivery' ? (input.customer?.address || '').trim() : '',
+      addressAr: input.type === 'delivery' ? (input.customer?.addressAr || '').trim() : '',
       area: input.type === 'delivery' ? (input.customer?.area || '') : '',
+      areaAr: input.type === 'delivery' ? (area?.nameAr || input.customer?.areaAr || '') : '',
       notes: (input.customer?.notes || '').trim(),
+      notesAr: (input.customer?.notesAr || '').trim(),
     },
     items,
     subtotal: totals.subtotal,
@@ -360,26 +452,40 @@ export function createOrder(input) {
       method: paymentMethod,
       status: paymentStatus,
       paidAt: paymentStatus === 'paid' ? now : null,
-      reference: paymentMethod === 'online' ? `PAY-${number.replace('KB-', '')}-${Math.floor(Math.random() * 900 + 100)}` : '',
+      reference: transactionRef,
+      terminalRef: input.terminalRef || '',
+      ...(input.source === 'talabat' ? {
+        settlement: {
+          provider: 'talabat',
+          status: input.settlementStatus || 'pending',
+          reference: sourceRef,
+          settledAt: input.settlementStatus === 'settled' ? now : null,
+        },
+      } : {}),
     },
     status: 'new',
+    rejected: false,
     statusHistory: [{
       status: 'new',
       at: now,
-      by: input.source === 'website' ? 'Website' : (staff?.name || 'POS'),
+      by: input.source === 'website' ? 'Website' : input.source === 'talabat' ? 'Talabat' : (staff?.name || 'POS'),
     }],
     shiftId: input.source === 'pos' ? (input.shiftId || openShift?.id || null) : null,
     cancelReason: '',
+    cancelReasonAr: '',
     preferredTime: input.preferredTime || '',
-    createdBy: input.source === 'website' ? 'Website' : (staff?.name || 'POS'),
+    preferredTimeStatus: input.preferredTime && input.preferredTime !== 'ASAP' ? 'requested' : 'none',
+    createdBy: input.source === 'website' ? 'Website' : input.source === 'talabat' ? 'Talabat' : (staff?.name || 'POS'),
+    createdByNameAr: input.source === 'website' ? 'الموقع' : input.source === 'talabat' ? 'طلبات' : (staff?.nameAr || staff?.name || 'الكاشير'),
     rating: null,
   };
 
   state.orders.push(order);
   upsertCustomer(order);
-  addAuditEntry('order.created', `${number} created via ${input.source === 'website' ? 'website' : 'POS'} — EGP ${order.total}`);
+  const sourceLabel = SOURCES[input.source]?.label || input.source;
+  addAuditEntry('order.created', `${number} created via ${sourceLabel} — EGP ${order.total}`, `${number} تم إنشاؤه عبر ${SOURCES[input.source]?.labelAr || sourceLabel} — ${order.total} ج.م`);
   if (totals.discount) {
-    addAuditEntry('order.discount', `${number}: ${totals.discount.code} discount of EGP ${totals.discount.amount} applied`);
+    addAuditEntry('order.discount', `${number}: ${totals.discount.code} discount of EGP ${totals.discount.amount} applied`, `${number}: تم تطبيق خصم ${totals.discount.code} بقيمة ${totals.discount.amount} ج.م`);
   }
   commit({ type: 'order.created', orderId: order.id, orderNumber: order.number, source: order.source });
   return order;
@@ -390,28 +496,49 @@ function upsertCustomer(order) {
   const existing = state.customers.find((c) => c.phone === order.customer.phone);
   if (existing) {
     existing.name = order.customer.name || existing.name;
+    if (order.customer.nameAr) existing.nameAr = order.customer.nameAr;
     if (order.customer.address) existing.address = order.customer.address;
+    if (order.customer.addressAr) existing.addressAr = order.customer.addressAr;
     if (order.customer.area) existing.area = order.customer.area;
+    if (order.customer.areaAr) existing.areaAr = order.customer.areaAr;
     existing.lastOrderAt = order.createdAt;
   } else {
     state.customers.push({
       id: uid('cust'),
       name: order.customer.name || 'Guest',
+      nameAr: order.customer.nameAr || '',
       phone: order.customer.phone,
       address: order.customer.address || '',
+      addressAr: order.customer.addressAr || '',
       area: order.customer.area || '',
+      areaAr: order.customer.areaAr || '',
       lastOrderAt: order.createdAt,
     });
   }
 }
 
+const NEXT_STATUS = {
+  new: ['accepted'],
+  accepted: ['preparing'],
+  preparing: ['ready'],
+  ready: ['out_for_delivery', 'completed'],
+  out_for_delivery: ['completed'],
+};
+
 export function setOrderStatus(orderId, status, options = {}) {
-  const order = getOrder(orderId);
-  if (!order) return { ok: false, message: 'Order not found.' };
-  if (!STATUS[status] || status === 'cancelled') return { ok: false, message: 'Invalid status.' };
-  if (order.status === 'cancelled') return { ok: false, message: 'Cancelled orders cannot be updated.' };
-  if (order.status === status) return { ok: false, message: 'Order is already at that status.' };
   const staff = currentStaff();
+  if (staff && !can(staff.role, 'orders_manage') && !can(staff.role, 'kds')) {
+    return { ok: false, message: tt('You do not have permission to update orders.', 'ليس لديك صلاحية تحديث الطلبات.') };
+  }
+  const order = getOrder(orderId);
+  if (!order) return { ok: false, message: tt('Order not found.', 'الطلب غير موجود.') };
+  if (!STATUS[status] || status === 'cancelled') return { ok: false, message: tt('Invalid status.', 'حالة غير صالحة.') };
+  if (order.status === 'cancelled') return { ok: false, message: tt('Cancelled orders cannot be updated.', 'لا يمكن تحديث الطلبات الملغاة.') };
+  if (order.status === status) return { ok: false, message: tt('Order is already at that status.', 'الطلب بالفعل في هذه الحالة.') };
+  const allowed = NEXT_STATUS[order.status] || [];
+  if (!allowed.includes(status)) {
+    return { ok: false, message: tt('Orders must move through the status flow in order.', 'يجب أن يمر الطلب بمراحل الحالة بالترتيب.') };
+  }
   order.status = status;
   order.statusHistory.push({
     status,
@@ -419,72 +546,218 @@ export function setOrderStatus(orderId, status, options = {}) {
     by: options.by || staff?.name || 'System',
     ...(options.reason ? { reason: options.reason } : {}),
   });
-  if (status === 'completed' && order.payment.status === 'pending') {
+  if (status === 'completed' && order.payment.status === 'pending' && order.payment.method !== 'online') {
     order.payment.status = 'paid';
     order.payment.paidAt = nowIso();
     attachCashToOpenShift(order);
   }
-  addAuditEntry('order.status', `${order.number} moved to ${STATUS[status].label}${options.reason ? ` — ${options.reason}` : ''}`);
+  addAuditEntry('order.status', `${order.number} moved to ${STATUS[status].label}${options.reason ? ` — ${options.reason}` : ''}`, `${order.number} انتقل إلى ${STATUS[status].labelAr || STATUS[status].label}${options.reason ? ` — ${options.reason}` : ''}`);
   commit({ type: 'order.status', orderId: order.id, orderNumber: order.number, status });
   return { ok: true, order };
 }
 
-export function cancelOrder(orderId, reason) {
+export function cancelOrder(orderId, reason, options = {}) {
+  const denied = deny('cancel', 'You do not have permission to cancel orders.', 'ليس لديك صلاحية إلغاء الطلبات.');
+  if (denied) return denied;
   const order = getOrder(orderId);
-  if (!order) return { ok: false, message: 'Order not found.' };
-  if (order.status === 'cancelled') return { ok: false, message: 'This order is already cancelled.' };
+  if (!order) return { ok: false, message: tt('Order not found.', 'الطلب غير موجود.') };
+  if (order.status === 'cancelled') return { ok: false, message: tt('This order is already cancelled.', 'هذا الطلب ملغي بالفعل.') };
   const clean = String(reason || '').trim();
-  if (!clean) return { ok: false, message: 'A cancellation reason is required.' };
+  if (!clean) return { ok: false, message: tt('A cancellation reason is required.', 'سبب الإلغاء مطلوب.') };
   const staff = currentStaff();
   order.status = 'cancelled';
   order.cancelReason = clean;
+  order.cancelReasonAr = String(options.reasonAr || '').trim();
+  if (options.rejected) {
+    order.rejected = true;
+    order.rejectedAt = nowIso();
+  }
   if (order.payment.status === 'paid') {
     order.payment.status = 'refunded';
     order.payment.refundedAt = nowIso();
+    order.payment.refundNote = clean;
   } else if (order.payment.status === 'pending') {
     order.payment.status = 'cancelled';
   }
   order.statusHistory.push({ status: 'cancelled', at: nowIso(), by: staff?.name || 'System', reason: clean });
-  addAuditEntry('order.cancelled', `${order.number} cancelled — ${clean}`);
-  commit({ type: 'order.cancelled', orderId: order.id, orderNumber: order.number });
+  addAuditEntry(
+    options.rejected ? 'order.rejected' : 'order.cancelled',
+    `${order.number} ${options.rejected ? 'rejected' : 'cancelled'} — ${clean}`,
+    `${order.number} ${options.rejected ? 'تم رفضه' : 'تم إلغاؤه'} — ${options.reasonAr || clean}`
+  );
+  commit({ type: 'order.cancelled', orderId: order.id, orderNumber: order.number, rejected: !!options.rejected });
+  return { ok: true, order };
+}
+
+export function requestCancellation(orderId, reason) {
+  const staff = currentStaff();
+  if (!staff) return { ok: false, message: tt('Sign in to request a cancellation.', 'سجّل الدخول لطلب الإلغاء.') };
+  const order = getOrder(orderId);
+  if (!order) return { ok: false, message: tt('Order not found.', 'الطلب غير موجود.') };
+  if (order.status === 'cancelled') return { ok: false, message: tt('This order is already cancelled.', 'هذا الطلب ملغي بالفعل.') };
+  const clean = String(reason || '').trim();
+  if (!clean) return { ok: false, message: tt('Add a short reason for the manager.', 'أضف سببًا مختصرًا للمدير.') };
+  order.cancellationRequested = { by: staff.name, role: staff.role, at: nowIso(), reason: clean };
+  addAuditEntry('order.cancel_requested', `${order.number}: cancellation requested by ${staff.name} — ${clean}`, `${order.number}: طلب إلغاء من ${staff.nameAr || staff.name} — ${clean}`);
+  commit({ type: 'order.cancel_requested', orderId: order.id, orderNumber: order.number });
   return { ok: true, order };
 }
 
 function attachCashToOpenShift(order) {
-  if (order.payment.method !== 'cash' || order.shiftId) return;
+  if (order.source !== 'pos' || order.payment.method !== 'cash' || order.shiftId) return;
   const open = getOpenShift();
   if (open) order.shiftId = open.id;
 }
 
-export function markOrderPaid(orderId, method) {
+export function markOrderPaid(orderId, method, options = {}) {
+  const denied = deny('payments', 'You do not have permission to record payments.', 'ليس لديك صلاحية تسجيل المدفوعات.');
+  if (denied) return denied;
   const order = getOrder(orderId);
-  if (!order) return { ok: false, message: 'Order not found.' };
+  if (!order) return { ok: false, message: tt('Order not found.', 'الطلب غير موجود.') };
   order.payment.status = 'paid';
   order.payment.paidAt = nowIso();
   if (method) order.payment.method = method;
+  if (options.reference) order.payment.reference = options.reference;
+  if (options.terminalRef) order.payment.terminalRef = options.terminalRef;
   attachCashToOpenShift(order);
-  addAuditEntry('order.payment', `${order.number} marked paid (${order.payment.method})`);
+  addAuditEntry('order.payment', `${order.number} marked paid (${order.payment.method})`, `${order.number} تم تأكيد دفعه (${order.payment.method})`);
   commit({ type: 'order.paid', orderId: order.id, orderNumber: order.number });
   return { ok: true, order };
 }
 
-export function refundOrder(orderId, note = '') {
+export function setPaymentStatus(orderId, status, options = {}) {
+  const staff = currentStaff();
+  if (staff && !can(staff.role, 'payments') && !can(staff.role, 'refunds')) {
+    return { ok: false, message: tt('You do not have permission to change payments.', 'ليس لديك صلاحية تعديل المدفوعات.') };
+  }
+  if (!['pending', 'paid', 'failed', 'cancelled', 'refunded'].includes(status)) {
+    return { ok: false, message: tt('Invalid payment status.', 'حالة دفع غير صالحة.') };
+  }
   const order = getOrder(orderId);
-  if (!order) return { ok: false, message: 'Order not found.' };
-  if (order.payment.status !== 'paid') return { ok: false, message: 'Only paid orders can be refunded.' };
+  if (!order) return { ok: false, message: tt('Order not found.', 'الطلب غير موجود.') };
+  order.payment.status = status;
+  if (status === 'paid') {
+    order.payment.paidAt = nowIso();
+    if (options.reference) order.payment.reference = options.reference;
+    attachCashToOpenShift(order);
+  }
+  if (status === 'refunded') order.payment.refundedAt = nowIso();
+  if (options.reference) order.payment.reference = options.reference;
+  if (options.note) order.payment.note = options.note;
+  addAuditEntry('order.payment', `${order.number} payment ${status}${options.reference ? ` — ${options.reference}` : ''}`, `${order.number} حالة الدفع ${status}${options.reference ? ` — ${options.reference}` : ''}`);
+  commit({ type: 'order.paid', orderId: order.id, orderNumber: order.number, status });
+  return { ok: true, order };
+}
+
+/** Customer-side Paymob retry: only applies to website online orders, never creates a new sale. */
+export function completeOnlinePayment(orderId, { success = true, reference = '', note = '' } = {}) {
+  const order = getOrder(orderId);
+  if (!order) return { ok: false, message: tt('Order not found.', 'الطلب غير موجود.') };
+  if (order.source !== 'website' || order.payment.method !== 'online') {
+    return { ok: false, message: tt('This is not an online website order.', 'هذا ليس طلبًا أونلاين من الموقع.') };
+  }
+  if (order.status === 'cancelled') return { ok: false, message: tt('This order was cancelled.', 'هذا الطلب ملغي.') };
+  const ref = reference || order.payment.reference || `PAY-${order.number.replace('KB-', '')}-${Math.floor(Math.random() * 9000 + 1000)}`;
+  if (success) {
+    order.payment.status = 'paid';
+    order.payment.paidAt = nowIso();
+    order.payment.reference = ref;
+    order.payment.failureReason = '';
+    addAuditEntry('order.payment', `${order.number} paid online — ${ref}`, `${order.number} تم دفعه أونلاين — ${ref}`);
+    commit({ type: 'order.paid', orderId: order.id, orderNumber: order.number });
+  } else {
+    order.payment.status = 'failed';
+    order.payment.reference = ref;
+    order.payment.failureReason = note || 'Demo payment declined';
+    addAuditEntry('order.payment_failed', `${order.number} online payment failed — ${order.payment.failureReason}`, `${order.number} فشل الدفع الأونلاين — ${order.payment.failureReason}`);
+    commit({ type: 'order.payment_failed', orderId: order.id, orderNumber: order.number });
+  }
+  return { ok: true, order };
+}
+
+export function refundOrder(orderId, note = '') {
+  const denied = deny('refunds', 'You do not have permission to record refunds.', 'ليس لديك صلاحية تسجيل المبالغ المستردة.');
+  if (denied) return denied;
+  const order = getOrder(orderId);
+  if (!order) return { ok: false, message: tt('Order not found.', 'الطلب غير موجود.') };
+  if (order.payment.status !== 'paid') return { ok: false, message: tt('Only paid orders can be refunded.', 'يمكن استرداد الطلبات المدفوعة فقط.') };
   order.payment.status = 'refunded';
   order.payment.refundedAt = nowIso();
   order.payment.refundNote = note;
-  addAuditEntry('order.refunded', `${order.number} refunded${note ? ` — ${note}` : ''}`);
+  addAuditEntry('order.refunded', `${order.number} refunded${note ? ` — ${note}` : ''}`, `${order.number} تم استرداده${note ? ` — ${note}` : ''}`);
   commit({ type: 'order.refunded', orderId: order.id, orderNumber: order.number });
   return { ok: true, order };
 }
 
+/** Demo-only Talabat intake. Production requires an approved Talabat integration. */
+export function importTalabatOrder(spec = {}) {
+  const staff = currentStaff();
+  if (!staff || !can(staff.role, 'orders_manage') && !can(staff.role, 'settings_view')) {
+    return { ok: false, message: tt('Only a manager or owner can import Talabat orders.', 'المدير أو المالك فقط يمكنه استيراد طلبات طلبات.') };
+  }
+  const products = state.products.filter((p) => !p.archived && p.available);
+  if (!products.length) return { ok: false, message: tt('No available products to import.', 'لا توجد منتجات متاحة للاستيراد.') };
+  const ref = spec.sourceRef || `TB-${Math.floor(480000 + Math.random() * 9000)}`;
+  const existing = state.orders.find((o) => o.sourceRef === ref);
+  if (existing) {
+    return {
+      ok: false,
+      duplicate: true,
+      message: tt(`Duplicate blocked: ${ref} is already ${existing.number}. No new order was created.`, `تم منع التكرار: ${ref} موجود بالفعل برقم ${existing.number}. لم يتم إنشاء طلب جديد.`),
+    };
+  }
+  const picks = products.slice(0, 2);
+  const items = picks.map((product, i) => {
+    const qty = i === 0 ? 2 : 1;
+    return {
+      productId: product.id,
+      name: product.name,
+      nameAr: product.nameAr,
+      art: product.art,
+      qty,
+      options: [],
+      unitPrice: product.price,
+      lineTotal: product.price * qty,
+      notes: '',
+    };
+  });
+  const customer = state.customers[Math.floor(Math.random() * state.customers.length)];
+  const order = createOrder({
+    source: 'talabat',
+    type: 'delivery',
+    items,
+    customer: {
+      name: customer.name,
+      nameAr: customer.nameAr,
+      phone: customer.phone,
+      address: customer.address,
+      addressAr: customer.addressAr,
+      area: customer.area,
+      notes: 'Talabat order — imported for the demo.',
+      notesAr: 'طلب طلبات — مستورد للعرض.',
+    },
+    paymentMethod: 'talabat',
+    paymentStatus: 'paid',
+    sourceRef: ref,
+    settlementStatus: 'pending',
+  });
+  addAuditEntry('talabat.imported', `${ref} imported as ${order.number}`, `تم استيراد ${ref} برقم ${order.number}`);
+  commit({ type: 'order.created', orderId: order.id, orderNumber: order.number, source: 'talabat' });
+  return { ok: true, order, message: tt(`${ref} imported as ${order.number}. Duplicate protection is active.`, `تم استيراد ${ref} برقم ${order.number}. حماية التكرار مفعّلة.`) };
+}
+
 export function openShift({ staffId, openingCash }) {
+  const operator = currentStaff();
+  if (!operator || !can(operator.role, 'shifts')) {
+    return { ok: false, message: tt('You do not have permission to open a shift.', 'ليس لديك صلاحية فتح وردية.') };
+  }
   const existing = getOpenShift();
-  if (existing) return { ok: false, message: `A shift is already open for ${existing.staffName}. Close it first.` };
-  const staff = state.staff.find((s) => s.id === (staffId || currentStaff()?.id));
-  if (!staff) return { ok: false, message: 'Choose a cashier.' };
+  if (existing) return { ok: false, message: tt(`A shift is already open for ${existing.staffName}. Close it first.`, `توجد وردية مفتوحة بالفعل لـ ${existing.staffName}. أغلقها أولًا.`) };
+  const staff = state.staff.find((s) => s.id === (staffId || operator.id));
+  if (!staff) return { ok: false, message: tt('Choose a cashier.', 'اختر كاشير.') };
+  if (operator.role === 'cashier' && staff.id !== operator.id) {
+    return { ok: false, message: tt('You can only open your own shift.', 'يمكنك فتح ورديتك فقط.') };
+  }
   const shift = {
     id: uid('shift'),
     staffId: staff.id,
@@ -500,29 +773,43 @@ export function openShift({ staffId, openingCash }) {
     notes: '',
   };
   state.shifts.push(shift);
-  addAuditEntry('shift.opened', `${staff.name} opened a shift with EGP ${shift.openingCash} float`);
+  addAuditEntry('shift.opened', `${staff.name} opened a shift with EGP ${shift.openingCash} float`, `${staff.nameAr || staff.name} فتح وردية بعهدة ${shift.openingCash} ج.م`);
   commit({ type: 'shift.opened', shiftId: shift.id });
   return { ok: true, shift };
 }
 
 export function addShiftMovement(shiftId, { type, amount, note }) {
+  const operator = currentStaff();
+  if (!operator || !can(operator.role, 'shifts')) {
+    return { ok: false, message: tt('You do not have permission to move cash.', 'ليس لديك صلاحية تسجيل حركة نقدية.') };
+  }
   const shift = getShift(shiftId);
-  if (!shift || shift.status !== 'open') return { ok: false, message: 'Shift is not open.' };
+  if (!shift || shift.status !== 'open') return { ok: false, message: tt('Shift is not open.', 'الوردية غير مفتوحة.') };
+  if (operator.role === 'cashier' && shift.staffId !== operator.id) {
+    return { ok: false, message: tt('This is not your shift.', 'هذه ليست ورديتك.') };
+  }
   const value = Math.round((Number(amount) || 0) * 100) / 100;
-  if (value <= 0) return { ok: false, message: 'Enter an amount greater than zero.' };
-  if (!['in', 'out', 'expense'].includes(type)) return { ok: false, message: 'Invalid movement type.' };
+  if (value <= 0) return { ok: false, message: tt('Enter an amount greater than zero.', 'أدخل مبلغًا أكبر من صفر.') };
+  if (!['in', 'out', 'expense'].includes(type)) return { ok: false, message: tt('Invalid movement type.', 'نوع حركة غير صالح.') };
   shift.movements.push({ id: uid('mv'), type, amount: value, note: String(note || '').trim(), at: nowIso() });
-  addAuditEntry('shift.movement', `${shift.staffName}: cash ${type} EGP ${value}${note ? ` — ${note}` : ''}`);
+  addAuditEntry('shift.movement', `${shift.staffName}: cash ${type} EGP ${value}${note ? ` — ${note}` : ''}`, `${shift.staffName}: حركة نقدية ${type} ${value} ج.م${note ? ` — ${note}` : ''}`);
   commit({ type: 'shift.movement', shiftId });
   return { ok: true, shift };
 }
 
 export function closeShift(shiftId, { closingCash, note }) {
+  const operator = currentStaff();
+  if (!operator || !can(operator.role, 'shifts')) {
+    return { ok: false, message: tt('You do not have permission to close a shift.', 'ليس لديك صلاحية إغلاق الوردية.') };
+  }
   const shift = getShift(shiftId);
-  if (!shift || shift.status !== 'open') return { ok: false, message: 'Shift is not open.' };
+  if (!shift || shift.status !== 'open') return { ok: false, message: tt('Shift is not open.', 'الوردية غير مفتوحة.') };
+  if (operator.role === 'cashier' && shift.staffId !== operator.id) {
+    return { ok: false, message: tt('You can only close your own shift.', 'يمكنك إغلاق ورديتك فقط.') };
+  }
   const counted = Math.round((Number(closingCash) || 0) * 100) / 100;
   if (closingCash === '' || closingCash === null || Number.isNaN(Number(closingCash))) {
-    return { ok: false, message: 'Enter the counted cash amount.' };
+    return { ok: false, message: tt('Enter the counted cash amount.', 'أدخل النقدية المعدودة.') };
   }
   const totals = computeShiftTotals(shift, state.orders);
   shift.closingCash = counted;
@@ -532,7 +819,7 @@ export function closeShift(shiftId, { closingCash, note }) {
   shift.closedAt = nowIso();
   shift.status = 'closed';
   shift.notes = String(note || '').trim();
-  addAuditEntry('shift.closed', `${shift.staffName} closed shift — variance EGP ${shift.variance}`);
+  addAuditEntry('shift.closed', `${shift.staffName} closed shift — variance EGP ${shift.variance}`, `${shift.staffName} أغلق الوردية — الفرق ${shift.variance} ج.م`);
   commit({ type: 'shift.closed', shiftId });
   return { ok: true, shift };
 }
@@ -545,26 +832,32 @@ export function getShiftSummary(shift) {
 }
 
 export function saveProduct(data) {
-  const staff = currentStaff();
-  if (!staff || !can(staff.role, 'menu_edit')) return { ok: false, message: 'You do not have permission to edit the menu.' };
+  const denied = deny('menu_edit', 'You do not have permission to edit the menu.', 'ليس لديك صلاحية تعديل المنيو.');
+  if (denied) return denied;
   const existing = data.id ? getProduct(data.id) : null;
   if (existing) {
     const oldPrice = existing.price;
     Object.assign(existing, data, { price: Number(data.price) || 0 });
+    existing.nameAr = String(data.nameAr || existing.nameAr || '').trim();
+    existing.descriptionAr = String(data.descriptionAr || existing.descriptionAr || '').trim();
+    if (typeof data.hidden === 'boolean') existing.hidden = data.hidden;
     existing.photoUrl = String(data.photoUrl || '').trim();
     existing.image = existing.photoUrl || `assets/img/food/${existing.art}.svg`;
-    addAuditEntry('product.updated', `${existing.name} updated${oldPrice !== existing.price ? ` — price EGP ${oldPrice} → EGP ${existing.price}` : ''}`);
+    addAuditEntry('product.updated', `${existing.name} updated${oldPrice !== existing.price ? ` — price EGP ${oldPrice} → EGP ${existing.price}` : ''}`, `تم تحديث ${existing.name}${oldPrice !== existing.price ? ` — السعر ${oldPrice} → ${existing.price} ج.م` : ''}`);
   } else {
     const newProduct = {
       id: uid('prod'),
       categoryId: data.categoryId,
       name: data.name,
+      nameAr: String(data.nameAr || '').trim(),
       description: data.description || '',
+      descriptionAr: String(data.descriptionAr || '').trim(),
       price: Number(data.price) || 0,
       art: data.art || 'kebda',
       photoUrl: String(data.photoUrl || '').trim(),
       image: '',
       available: data.available !== false,
+      hidden: !!data.hidden,
       archived: false,
       featured: !!data.featured,
       bestSeller: !!data.bestSeller,
@@ -573,52 +866,80 @@ export function saveProduct(data) {
     };
     newProduct.image = newProduct.photoUrl || `assets/img/food/${newProduct.art}.svg`;
     state.products.push(newProduct);
-    addAuditEntry('product.created', `${newProduct.name} added to the menu at EGP ${newProduct.price}`);
+    addAuditEntry('product.created', `${newProduct.name} added to the menu at EGP ${newProduct.price}`, `تمت إضافة ${newProduct.name} للمنيو بسعر ${newProduct.price} ج.م`);
   }
   commit({ type: 'menu.updated' });
   return { ok: true };
 }
 
 export function toggleProduct(productId, field) {
+  const denied = deny('menu_edit', 'You do not have permission to edit the menu.', 'ليس لديك صلاحية تعديل المنيو.');
+  if (denied) return denied;
   const product = getProduct(productId);
-  if (!product) return { ok: false, message: 'Product not found.' };
-  if (!['available', 'featured', 'bestSeller', 'archived'].includes(field)) return { ok: false };
+  if (!product) return { ok: false, message: tt('Product not found.', 'المنتج غير موجود.') };
+  if (!['available', 'featured', 'bestSeller', 'hidden', 'archived'].includes(field)) return { ok: false };
   product[field] = !product[field];
-  addAuditEntry('product.updated', `${product.name}: ${field} set to ${product[field] ? 'on' : 'off'}`);
+  addAuditEntry('product.updated', `${product.name}: ${field} set to ${product[field] ? 'on' : 'off'}`, `تم تحديث ${product.name}`);
   commit({ type: 'menu.updated' });
   return { ok: true, product };
 }
 
 export function saveCategory(data) {
+  const denied = deny('menu_edit', 'You do not have permission to edit the menu.', 'ليس لديك صلاحية تعديل المنيو.');
+  if (denied) return denied;
   const existing = data.id ? state.categories.find((c) => c.id === data.id) : null;
   if (existing) {
-    Object.assign(existing, { name: data.name, description: data.description || '', emoji: data.emoji || existing.emoji });
-    addAuditEntry('category.updated', `Category ${existing.name} updated`);
+    Object.assign(existing, {
+      name: data.name,
+      nameAr: String(data.nameAr || existing.nameAr || '').trim(),
+      description: data.description || '',
+      descriptionAr: String(data.descriptionAr || existing.descriptionAr || '').trim(),
+      emoji: data.emoji || existing.emoji,
+    });
+    addAuditEntry('category.updated', `Category ${existing.name} updated`, `تم تحديث القسم ${existing.name}`);
   } else {
     state.categories.push({
       id: uid('cat'),
       name: data.name,
+      nameAr: String(data.nameAr || '').trim(),
       description: data.description || '',
+      descriptionAr: String(data.descriptionAr || '').trim(),
       emoji: data.emoji || '🍽️',
       visible: data.visible !== false,
+      archived: false,
       sort: state.categories.length + 1,
     });
-    addAuditEntry('category.created', `Category ${data.name} created`);
+    addAuditEntry('category.created', `Category ${data.name} created`, `تم إنشاء القسم ${data.name}`);
   }
   commit({ type: 'menu.updated' });
   return { ok: true };
 }
 
 export function toggleCategory(categoryId) {
+  const denied = deny('menu_edit', 'You do not have permission to edit the menu.', 'ليس لديك صلاحية تعديل المنيو.');
+  if (denied) return denied;
   const category = state.categories.find((c) => c.id === categoryId);
   if (!category) return { ok: false };
   category.visible = !category.visible;
-  addAuditEntry('category.updated', `${category.name} ${category.visible ? 'shown' : 'hidden'} on the website`);
+  addAuditEntry('category.updated', `${category.name} ${category.visible ? 'shown' : 'hidden'} on the website`, `${category.name} ${category.visible ? 'ظاهر' : 'مخفي'} على الموقع`);
   commit({ type: 'menu.updated' });
   return { ok: true };
 }
 
+export function toggleCategoryArchive(categoryId) {
+  const denied = deny('menu_edit', 'You do not have permission to edit the menu.', 'ليس لديك صلاحية تعديل المنيو.');
+  if (denied) return denied;
+  const category = state.categories.find((c) => c.id === categoryId);
+  if (!category) return { ok: false };
+  category.archived = !category.archived;
+  addAuditEntry('category.updated', `${category.name} ${category.archived ? 'archived' : 'restored'}`, `${category.name} ${category.archived ? 'تمت أرشفته' : 'تمت استعادته'}`);
+  commit({ type: 'menu.updated' });
+  return { ok: true, category };
+}
+
 export function moveCategory(categoryId, direction) {
+  const denied = deny('menu_edit', 'You do not have permission to edit the menu.', 'ليس لديك صلاحية تعديل المنيو.');
+  if (denied) return denied;
   const sorted = [...state.categories].sort((a, b) => a.sort - b.sort);
   const index = sorted.findIndex((c) => c.id === categoryId);
   const swap = direction === 'up' ? index - 1 : index + 1;
@@ -628,7 +949,7 @@ export function moveCategory(categoryId, direction) {
   const temp = a.sort;
   a.sort = b.sort;
   b.sort = temp;
-  addAuditEntry('category.reordered', `${a.name} moved ${direction}`);
+  addAuditEntry('category.reordered', `${a.name} moved ${direction}`, `تم نقل القسم ${a.name} ${direction === 'up' ? 'لأعلى' : 'لأسفل'}`);
   commit({ type: 'menu.updated' });
   return { ok: true };
 }
@@ -636,39 +957,41 @@ export function moveCategory(categoryId, direction) {
 export function saveStaff(data) {
   const staff = currentStaff();
   if (!staff || !can(staff.role, 'settings_view')) {
-    return { ok: false, message: 'Only the owner can manage staff accounts.' };
+    return { ok: false, message: tt('Only the owner can manage staff accounts.', 'المالك فقط يمكنه إدارة حسابات الموظفين.') };
   }
   if (data.id && data.id === staff.id && (data.role !== 'owner' || data.active === false)) {
-    return { ok: false, message: 'You cannot change your own owner role or disable your own account.' };
+    return { ok: false, message: tt('You cannot change your own owner role or disable your own account.', 'لا يمكنك تغيير دور المالك الخاص بك أو تعطيل حسابك.') };
   }
   const phone = normPhone(data.phone);
-  if (phone.length < 10) return { ok: false, message: 'Enter a valid phone number.' };
+  if (phone.length < 10) return { ok: false, message: tt('Enter a valid phone number.', 'أدخل رقم هاتف صالحًا.') };
   const duplicate = state.staff.find((s) => normPhone(s.phone) === phone && s.id !== data.id);
-  if (duplicate) return { ok: false, message: 'Another staff account already uses that phone number.' };
-  if (!data.name || !data.name.trim()) return { ok: false, message: 'Enter the staff member’s name.' };
+  if (duplicate) return { ok: false, message: tt('Another staff account already uses that phone number.', 'حساب موظف آخر يستخدم هذا الرقم بالفعل.') };
+  if (!data.name || !data.name.trim()) return { ok: false, message: tt('Enter the staff member’s name.', 'أدخل اسم الموظف.') };
   if (!data.id && (!data.password || data.password.length < 6)) {
-    return { ok: false, message: 'Set a password with at least 6 characters.' };
+    return { ok: false, message: tt('Set a password with at least 6 characters.', 'عيّن كلمة مرور من 6 أحرف على الأقل.') };
   }
   if (data.id) {
     const existing = state.staff.find((s) => s.id === data.id);
-    if (!existing) return { ok: false, message: 'Staff account not found.' };
+    if (!existing) return { ok: false, message: tt('Staff account not found.', 'حساب الموظف غير موجود.') };
     existing.name = data.name.trim();
+    existing.nameAr = String(data.nameAr || existing.nameAr || '').trim();
     existing.phone = phone;
     existing.role = data.role;
     existing.active = data.active !== false;
     if (data.password) existing.password = data.password;
-    addAuditEntry('staff.updated', `${existing.name} updated (${data.role})`);
+    addAuditEntry('staff.updated', `${existing.name} updated (${data.role})`, `تم تحديث ${existing.nameAr || existing.name} (${data.role})`);
   } else {
     state.staff.push({
       id: uid('staff'),
       name: data.name.trim(),
+      nameAr: String(data.nameAr || '').trim(),
       phone,
       password: data.password,
       role: data.role,
       active: data.active !== false,
       createdAt: nowIso(),
     });
-    addAuditEntry('staff.created', `${data.name} added as ${data.role}`);
+    addAuditEntry('staff.created', `${data.name} added as ${data.role}`, `تمت إضافة ${data.nameAr || data.name} كـ ${data.role}`);
   }
   commit({ type: 'staff.updated' });
   return { ok: true };
@@ -676,31 +999,33 @@ export function saveStaff(data) {
 
 export function toggleStaffActive(staffId) {
   const staff = currentStaff();
-  if (!staff || !can(staff.role, 'settings_view')) return { ok: false, message: 'Only the owner can manage staff accounts.' };
+  if (!staff || !can(staff.role, 'settings_view')) return { ok: false, message: tt('Only the owner can manage staff accounts.', 'المالك فقط يمكنه إدارة حسابات الموظفين.') };
   const target = state.staff.find((s) => s.id === staffId);
-  if (!target) return { ok: false, message: 'Staff account not found.' };
-  if (target.id === staff.id) return { ok: false, message: 'You cannot disable your own account.' };
+  if (!target) return { ok: false, message: tt('Staff account not found.', 'حساب الموظف غير موجود.') };
+  if (target.id === staff.id) return { ok: false, message: tt('You cannot disable your own account.', 'لا يمكنك تعطيل حسابك.') };
   target.active = !target.active;
-  addAuditEntry('staff.updated', `${target.name} ${target.active ? 'enabled' : 'disabled'}`);
+  addAuditEntry('staff.updated', `${target.name} ${target.active ? 'enabled' : 'disabled'}`, `${target.nameAr || target.name} ${target.active ? 'تم تفعيله' : 'تم تعطيله'}`);
   commit({ type: 'staff.updated' });
   return { ok: true };
 }
 
 export function saveRestaurant(patch) {
   const staff = currentStaff();
-  if (!staff || !can(staff.role, 'settings_view')) return { ok: false, message: 'Only the owner can edit settings.' };
+  if (!staff || !can(staff.role, 'settings_view')) return { ok: false, message: tt('Only the owner can edit settings.', 'المالك فقط يمكنه تعديل الإعدادات.') };
   Object.assign(state.restaurant, patch, { updatedAt: nowIso() });
-  addAuditEntry('settings.updated', 'Restaurant settings updated');
+  addAuditEntry('settings.updated', 'Restaurant settings updated', 'تم تحديث إعدادات المطعم');
   commit({ type: 'settings.updated' });
   return { ok: true };
 }
 
 export function saveCoupon(data) {
+  const denied = deny('menu_edit', 'You do not have permission to manage offers.', 'ليس لديك صلاحية إدارة العروض.');
+  if (denied) return denied;
   const existing = data.id ? state.coupons.find((c) => c.id === data.id) : null;
   const code = String(data.code || '').trim().toUpperCase();
-  if (!code) return { ok: false, message: 'Enter a coupon code.' };
+  if (!code) return { ok: false, message: tt('Enter a coupon code.', 'أدخل كود الخصم.') };
   const duplicate = state.coupons.find((c) => c.code.toUpperCase() === code && c.id !== data.id);
-  if (duplicate) return { ok: false, message: 'That coupon code already exists.' };
+  if (duplicate) return { ok: false, message: tt('That coupon code already exists.', 'كود الخصم موجود بالفعل.') };
   const isPercent = data.type !== 'fixed';
   const rawValue = Math.max(0, Number(data.value) || 0);
   const payload = {
@@ -710,37 +1035,47 @@ export function saveCoupon(data) {
     minOrder: Math.max(0, Number(data.minOrder) || 0),
     active: data.active !== false,
     expiresAt: data.expiresAt || null,
+    showOnWebsite: data.showOnWebsite !== false,
+    websiteOnly: true,
+    title: String(data.title || '').trim(),
+    titleAr: String(data.titleAr || '').trim(),
+    description: String(data.description || '').trim(),
+    descriptionAr: String(data.descriptionAr || '').trim(),
   };
   if (existing) {
     Object.assign(existing, payload);
-    addAuditEntry('coupon.updated', `Coupon ${code} updated`);
+    addAuditEntry('coupon.updated', `Coupon ${code} updated`, `تم تحديث الكوبون ${code}`);
   } else {
     state.coupons.push({ id: uid('coupon'), createdAt: nowIso(), ...payload });
-    addAuditEntry('coupon.created', `Coupon ${code} created`);
+    addAuditEntry('coupon.created', `Coupon ${code} created`, `تم إنشاء الكوبون ${code}`);
   }
   commit({ type: 'coupons.updated' });
   return { ok: true };
 }
 
 export function toggleCoupon(couponId) {
+  const denied = deny('menu_edit', 'You do not have permission to manage offers.', 'ليس لديك صلاحية إدارة العروض.');
+  if (denied) return denied;
   const coupon = state.coupons.find((c) => c.id === couponId);
   if (!coupon) return { ok: false };
   coupon.active = !coupon.active;
-  addAuditEntry('coupon.updated', `Coupon ${coupon.code} ${coupon.active ? 'activated' : 'paused'}`);
+  addAuditEntry('coupon.updated', `Coupon ${coupon.code} ${coupon.active ? 'activated' : 'paused'}`, `الكوبون ${coupon.code} ${coupon.active ? 'تم تفعيله' : 'تم إيقافه'}`);
   commit({ type: 'coupons.updated' });
   return { ok: true };
 }
 
 export function updateOrderCustomer(orderId, customer) {
+  const denied = deny('orders_manage', 'You do not have permission to edit order details.', 'ليس لديك صلاحية تعديل بيانات الطلب.');
+  if (denied) return denied;
   const order = getOrder(orderId);
-  if (!order) return { ok: false, message: 'Order not found.' };
+  if (!order) return { ok: false, message: tt('Order not found.', 'الطلب غير موجود.') };
   const staff = currentStaff();
   const name = String(customer.name || '').trim();
   const phone = normPhone(customer.phone);
-  if (!name) return { ok: false, message: 'Customer name is required.' };
-  if (phone.length < 10) return { ok: false, message: 'Enter a valid phone number.' };
+  if (!name) return { ok: false, message: tt('Customer name is required.', 'اسم العميل مطلوب.') };
+  if (phone.length < 10) return { ok: false, message: tt('Enter a valid phone number.', 'أدخل رقم هاتف صالحًا.') };
   if (order.type === 'delivery' && !String(customer.address || '').trim()) {
-    return { ok: false, message: 'Delivery orders need an address.' };
+    return { ok: false, message: tt('Delivery orders need an address.', 'طلبات التوصيل تحتاج عنوانًا.') };
   }
   order.customer.name = name;
   order.customer.phone = phone;
@@ -748,9 +1083,12 @@ export function updateOrderCustomer(orderId, customer) {
     const previousArea = order.customer.area;
     order.customer.address = String(customer.address || '').trim();
     order.customer.area = String(customer.area || '').trim();
-    if (previousArea !== order.customer.area) {
-      const area = state.restaurant.delivery.areas.find((a) => a.name === order.customer.area);
-      let fee = area?.fee ?? order.deliveryFee;
+    const area = state.restaurant.delivery.areas.find((a) => a.name === order.customer.area);
+    order.customer.areaAr = area?.nameAr || order.customer.area;
+    if (previousArea !== order.customer.area || state.restaurant.delivery.mode === 'flat') {
+      let fee = state.restaurant.delivery.mode === 'flat'
+        ? (Number(state.restaurant.delivery.flatFee) || 0)
+        : (area?.fee ?? order.deliveryFee);
       if (state.restaurant.delivery.freeOver > 0 && order.subtotal >= state.restaurant.delivery.freeOver) fee = 0;
       order.deliveryFee = fee;
       const taxable = Math.max(0, order.subtotal - (order.discount?.amount || 0)) + fee;
@@ -758,8 +1096,30 @@ export function updateOrderCustomer(orderId, customer) {
       order.total = Math.max(0, Math.round((order.subtotal - (order.discount?.amount || 0) + fee + order.tax) * 100) / 100);
     }
   }
-  addAuditEntry('order.customer_updated', `${order.number}: customer/delivery details corrected`);
+  const customerRecord = state.customers.find((c) => c.phone === phone || c.phone === order.customer.phone);
+  if (customerRecord) {
+    customerRecord.name = name;
+    customerRecord.phone = phone;
+    if (order.customer.address) customerRecord.address = order.customer.address;
+    if (order.customer.area) customerRecord.area = order.customer.area;
+  }
+  addAuditEntry('order.customer_updated', `${order.number}: customer/delivery details corrected`, `${order.number}: تم تصحيح بيانات العميل أو التوصيل`);
   commit({ type: 'order.customer_updated', orderId: order.id, orderNumber: order.number });
+  return { ok: true, order };
+}
+
+export function setPreferredTimeStatus(orderId, status, note = '') {
+  const denied = deny('orders_manage', 'You do not have permission to confirm order times.', 'ليس لديك صلاحية تأكيد أوقات الطلبات.');
+  if (denied) return denied;
+  if (!['requested', 'confirmed', 'declined'].includes(status)) {
+    return { ok: false, message: tt('Invalid preferred-time status.', 'حالة وقت غير صالحة.') };
+  }
+  const order = getOrder(orderId);
+  if (!order) return { ok: false, message: tt('Order not found.', 'الطلب غير موجود.') };
+  order.preferredTimeStatus = status;
+  order.preferredTimeNote = String(note || '').trim();
+  addAuditEntry('order.preferred_time', `${order.number} preferred time ${status}${note ? ` — ${note}` : ''}`, `${order.number} الوقت المطلوب ${status === 'confirmed' ? 'تم تأكيده' : status === 'declined' ? 'تم رفضه' : 'قيد الانتظار'}${note ? ` — ${note}` : ''}`);
+  commit({ type: 'order.status', orderId: order.id, orderNumber: order.number });
   return { ok: true, order };
 }
 
@@ -770,16 +1130,20 @@ export function customerDirectory() {
     if (!phone) return;
     const entry = map.get(phone) || {
       name: order.customer.name || 'Guest',
+      nameAr: order.customer.nameAr || '',
       phone,
       orders: 0,
       spend: 0,
       lastOrderAt: order.createdAt,
       address: order.customer.address || '',
+      addressAr: order.customer.addressAr || '',
       area: order.customer.area || '',
+      areaAr: order.customer.areaAr || '',
       completed: 0,
       cancelled: 0,
     };
     entry.name = order.customer.name || entry.name;
+    if (order.customer.nameAr) entry.nameAr = order.customer.nameAr;
     entry.orders += 1;
     if (order.status === 'cancelled') entry.cancelled += 1;
     else {
@@ -789,7 +1153,9 @@ export function customerDirectory() {
     if (new Date(order.createdAt) > new Date(entry.lastOrderAt)) {
       entry.lastOrderAt = order.createdAt;
       if (order.customer.address) entry.address = order.customer.address;
+      if (order.customer.addressAr) entry.addressAr = order.customer.addressAr;
       if (order.customer.area) entry.area = order.customer.area;
+      if (order.customer.areaAr) entry.areaAr = order.customer.areaAr;
     }
     map.set(phone, entry);
   });

@@ -1,31 +1,40 @@
 import { adminShell } from '../../layout.js';
 import { icon } from '../../icons.js';
-import { getAudit, subscribe } from '../../store.js';
+import { getAudit, subscribe, getState } from '../../store.js';
 import { esc, fmtDateTime, timeAgo, num, isToday } from '../../utils.js';
 import { emptyState } from '../../ui.js';
+import { tt, labelOf, pickText, isArabic } from '../../i18n.js';
+import { ROLE_META } from '../../data.js';
 
 const ACTION_META = {
-  'order.created': { label: 'Order created', icon: 'receipt', tone: 'red' },
-  'order.status': { label: 'Order status changed', icon: 'refresh', tone: 'amber' },
-  'order.cancelled': { label: 'Order cancelled', icon: 'x', tone: 'slate' },
-  'order.payment': { label: 'Payment recorded', icon: 'cash', tone: 'green' },
-  'order.refunded': { label: 'Refund recorded', icon: 'refresh', tone: 'violet' },
-  'shift.opened': { label: 'Shift opened', icon: 'play', tone: 'green' },
-  'shift.closed': { label: 'Shift closed', icon: 'lock', tone: 'blue' },
-  'shift.movement': { label: 'Cash movement', icon: 'wallet', tone: 'amber' },
-  'product.created': { label: 'Product created', icon: 'plus', tone: 'green' },
-  'product.updated': { label: 'Product updated', icon: 'edit', tone: 'blue' },
-  'product.price_changed': { label: 'Price changed', icon: 'tag', tone: 'amber' },
-  'category.created': { label: 'Category created', icon: 'book', tone: 'green' },
-  'category.updated': { label: 'Category updated', icon: 'edit', tone: 'blue' },
-  'category.reordered': { label: 'Category reordered', icon: 'list', tone: 'slate' },
-  'staff.created': { label: 'Staff account created', icon: 'users', tone: 'green' },
-  'staff.updated': { label: 'Staff account updated', icon: 'shield', tone: 'amber' },
-  'settings.updated': { label: 'Settings updated', icon: 'settings', tone: 'blue' },
-  'coupon.created': { label: 'Coupon created', icon: 'tag', tone: 'green' },
-  'coupon.updated': { label: 'Coupon updated', icon: 'tag', tone: 'amber' },
-  'auth.login': { label: 'Signed in', icon: 'logout', tone: 'blue' },
-  'auth.logout': { label: 'Signed out', icon: 'logout', tone: 'slate' },
+  'order.created': { label: 'Order created', labelAr: 'تم إنشاء طلب', icon: 'receipt', tone: 'red' },
+  'order.status': { label: 'Order status changed', labelAr: 'تغيرت حالة الطلب', icon: 'refresh', tone: 'amber' },
+  'order.ready': { label: 'Order marked ready', labelAr: 'تم تحديد الطلب كجاهز', icon: 'checkCircle', tone: 'green' },
+  'order.preferred_time': { label: 'Preferred time updated', labelAr: 'تم تحديث الوقت المطلوب', icon: 'clock', tone: 'amber' },
+  'order.customer_updated': { label: 'Customer details corrected', labelAr: 'تم تصحيح بيانات العميل', icon: 'edit', tone: 'blue' },
+  'order.cancelled': { label: 'Order cancelled', labelAr: 'تم إلغاء طلب', icon: 'x', tone: 'slate' },
+  'order.rejected': { label: 'Order rejected', labelAr: 'تم رفض طلب', icon: 'x', tone: 'red' },
+  'order.cancel_requested': { label: 'Cancellation requested', labelAr: 'طلب إلغاء', icon: 'alert', tone: 'amber' },
+  'order.payment': { label: 'Payment recorded', labelAr: 'تم تسجيل دفع', icon: 'cash', tone: 'green' },
+  'order.payment_failed': { label: 'Payment failed', labelAr: 'فشل الدفع', icon: 'alert', tone: 'red' },
+  'order.refunded': { label: 'Refund recorded', labelAr: 'تم تسجيل استرداد', icon: 'refresh', tone: 'violet' },
+  'shift.opened': { label: 'Shift opened', labelAr: 'تم فتح وردية', icon: 'play', tone: 'green' },
+  'shift.closed': { label: 'Shift closed', labelAr: 'تم إغلاق وردية', icon: 'lock', tone: 'blue' },
+  'shift.movement': { label: 'Cash movement', labelAr: 'حركة نقدية', icon: 'wallet', tone: 'amber' },
+  'product.created': { label: 'Product created', labelAr: 'تم إنشاء منتج', icon: 'plus', tone: 'green' },
+  'product.updated': { label: 'Product updated', labelAr: 'تم تحديث منتج', icon: 'edit', tone: 'blue' },
+  'product.price_changed': { label: 'Price changed', labelAr: 'تم تغيير السعر', icon: 'tag', tone: 'amber' },
+  'category.created': { label: 'Category created', labelAr: 'تم إنشاء قسم', icon: 'book', tone: 'green' },
+  'category.updated': { label: 'Category updated', labelAr: 'تم تحديث قسم', icon: 'edit', tone: 'blue' },
+  'category.reordered': { label: 'Category reordered', labelAr: 'تم إعادة ترتيب قسم', icon: 'list', tone: 'slate' },
+  'staff.created': { label: 'Staff account created', labelAr: 'تم إنشاء حساب موظف', icon: 'users', tone: 'green' },
+  'staff.updated': { label: 'Staff account updated', labelAr: 'تم تحديث حساب موظف', icon: 'shield', tone: 'amber' },
+  'settings.updated': { label: 'Settings updated', labelAr: 'تم تحديث الإعدادات', icon: 'settings', tone: 'blue' },
+  'coupon.created': { label: 'Coupon created', labelAr: 'تم إنشاء كوبون', icon: 'tag', tone: 'green' },
+  'coupon.updated': { label: 'Coupon updated', labelAr: 'تم تحديث كوبون', icon: 'tag', tone: 'amber' },
+  'talabat.imported': { label: 'Talabat order imported', labelAr: 'تم استيراد طلب طلبات', icon: 'bike', tone: 'amber' },
+  'auth.login': { label: 'Signed in', labelAr: 'تسجيل دخول', icon: 'logout', tone: 'blue' },
+  'auth.logout': { label: 'Signed out', labelAr: 'تسجيل خروج', icon: 'logout', tone: 'slate' },
 };
 
 export function renderAdminActivity(root) {
@@ -34,29 +43,29 @@ export function renderAdminActivity(root) {
 
   root.innerHTML = adminShell({
     active: 'activity',
-    title: 'Activity log',
-    subtitle: 'Who did what, and when',
+    title: tt('Activity log', 'سجل النشاط'),
+    subtitle: tt('Who did what, and when', 'من فعل ماذا ومتى'),
     content: `
       <div class="kpi-grid" data-audit-kpis></div>
       <section class="card">
         <div class="card__head">
-          <div><h2>Audit history</h2><p>Important actions across orders, menu, staff and cash.</p></div>
+          <div><h2>${tt('Audit history', 'سجل التدقيق')}</h2><p>${tt('Important actions across orders, menu, staff and cash.', 'إجراءات مهمة على الطلبات والمنيو والموظفين والنقدية.')}</p></div>
           <div class="audit-filters">
-            <label class="search-field search-field--sm">${icon('search', 16)}<input type="search" placeholder="Search log…" data-audit-search></label>
+            <label class="search-field search-field--sm">${icon('search', 16)}<input type="search" placeholder="${tt('Search log…', 'ابحث في السجل…')}" data-audit-search></label>
             <select class="input input--sm" data-audit-filter>
-              <option value="all">All events</option>
-              <option value="orders">Orders</option>
-              <option value="menu">Menu</option>
-              <option value="staff">Staff</option>
-              <option value="shifts">Shifts & cash</option>
-              <option value="settings">Settings</option>
-              <option value="auth">Sign-ins</option>
+              <option value="all">${tt('All events', 'كل الأحداث')}</option>
+              <option value="orders">${tt('Orders', 'الطلبات')}</option>
+              <option value="menu">${tt('Menu', 'المنيو')}</option>
+              <option value="staff">${tt('Staff', 'الموظفون')}</option>
+              <option value="shifts">${tt('Shifts & cash', 'الورديات والنقدية')}</option>
+              <option value="settings">${tt('Settings', 'الإعدادات')}</option>
+              <option value="auth">${tt('Sign-ins', 'الدخول')}</option>
             </select>
           </div>
         </div>
         <div data-audit-list></div>
       </section>
-      <p class="table-note">${icon('info', 14)} The log is append-only in this prototype, capped at 250 entries. Production would store this server-side.</p>
+      <p class="table-note">${icon('info', 14)} ${tt('The log is append-only in this prototype, capped at 250 entries. Production would store this server-side.', 'السجل إضافي فقط في النموذج، بحد 250 إدخالًا. الإنتاج يخزنه على الخادم.')}</p>
     `,
   });
 
@@ -80,34 +89,36 @@ export function renderAdminActivity(root) {
     const entries = getAudit();
     const today = entries.filter((e) => isToday(e.at));
     kpis.innerHTML = `
-      <article class="kpi-card kpi-card--brick"><div class="kpi-card__top"><span class="kpi-card__icon">${icon('list', 19)}</span></div><span class="kpi-card__label">Events today</span><strong class="kpi-card__value">${num(today.length)}</strong><span class="kpi-card__meta">${entries.length} total retained</span></article>
-      <article class="kpi-card kpi-card--amber"><div class="kpi-card__top"><span class="kpi-card__icon">${icon('clipboard', 19)}</span></div><span class="kpi-card__label">Order events</span><strong class="kpi-card__value">${num(today.filter((e) => e.action.startsWith('order.')).length)}</strong><span class="kpi-card__meta">today</span></article>
-      <article class="kpi-card kpi-card--olive"><div class="kpi-card__top"><span class="kpi-card__icon">${icon('lock', 19)}</span></div><span class="kpi-card__label">Sign-ins</span><strong class="kpi-card__value">${num(today.filter((e) => e.action === 'auth.login').length)}</strong><span class="kpi-card__meta">today</span></article>
-      <article class="kpi-card kpi-card--slate"><div class="kpi-card__top"><span class="kpi-card__icon">${icon('shield', 19)}</span></div><span class="kpi-card__label">Sensitive actions</span><strong class="kpi-card__value">${num(today.filter((e) => ['order.cancelled', 'order.refunded', 'staff.updated', 'settings.updated'].includes(e.action)).length)}</strong><span class="kpi-card__meta">cancellations, refunds, settings</span></article>
+      <article class="kpi-card kpi-card--brick"><div class="kpi-card__top"><span class="kpi-card__icon">${icon('list', 19)}</span></div><span class="kpi-card__label">${tt('Events today', 'أحداث اليوم')}</span><strong class="kpi-card__value">${num(today.length)}</strong><span class="kpi-card__meta">${tt(`${entries.length} total retained`, `${entries.length} إجمالي محفوظ`)}</span></article>
+      <article class="kpi-card kpi-card--amber"><div class="kpi-card__top"><span class="kpi-card__icon">${icon('clipboard', 19)}</span></div><span class="kpi-card__label">${tt('Order events', 'أحداث الطلبات')}</span><strong class="kpi-card__value">${num(today.filter((e) => e.action.startsWith('order.')).length)}</strong><span class="kpi-card__meta">${tt('today', 'اليوم')}</span></article>
+      <article class="kpi-card kpi-card--olive"><div class="kpi-card__top"><span class="kpi-card__icon">${icon('lock', 19)}</span></div><span class="kpi-card__label">${tt('Sign-ins', 'تسجيلات الدخول')}</span><strong class="kpi-card__value">${num(today.filter((e) => e.action === 'auth.login').length)}</strong><span class="kpi-card__meta">${tt('today', 'اليوم')}</span></article>
+      <article class="kpi-card kpi-card--slate"><div class="kpi-card__top"><span class="kpi-card__icon">${icon('shield', 19)}</span></div><span class="kpi-card__label">${tt('Sensitive actions', 'الإجراءات الحساسة')}</span><strong class="kpi-card__value">${num(today.filter((e) => ['order.cancelled', 'order.rejected', 'order.refunded', 'staff.updated', 'settings.updated'].includes(e.action)).length)}</strong><span class="kpi-card__meta">${tt('cancellations, refunds, settings', 'إلغاءات واستردادات وإعدادات')}</span></article>
     `;
 
     const filtered = entries.filter((entry) => {
       if (!matchCategory(entry)) return false;
       if (!search) return true;
       const meta = ACTION_META[entry.action] || { label: entry.action };
-      return `${meta.label} ${entry.actor} ${entry.details}`.toLowerCase().includes(search.toLowerCase());
+      return `${meta.label} ${meta.labelAr || ''} ${entry.actor} ${entry.details} ${entry.detailsAr || ''}`.toLowerCase().includes(search.toLowerCase());
     });
     list.innerHTML = filtered.length ? `
       <ol class="audit-list">
         ${filtered.map((entry) => {
           const meta = ACTION_META[entry.action] || { label: entry.action, icon: 'info', tone: 'slate' };
+          const staffMember = getState().staff.find((s) => s.name === entry.actor);
+          const actorName = entry.actor === 'System' ? tt('System', 'النظام') : (pickText(staffMember, 'name') || entry.actor);
           return `
             <li>
               <span class="audit-list__icon audit-list__icon--${meta.tone}">${icon(meta.icon, 16)}</span>
               <div class="audit-list__body">
                 <div class="audit-list__top">
-                  <strong>${esc(meta.label)}</strong>
+                  <strong>${esc(tt(meta.label, meta.labelAr || meta.label))}</strong>
                   <span>${esc(timeAgo(entry.at))}</span>
                 </div>
-                <p>${esc(entry.details)}</p>
+                <p>${esc(isArabic() ? entry.detailsAr || entry.details : entry.details)}</p>
                 <div class="audit-list__meta">
-                  <span>${esc(entry.actor)}</span>
-                  <span>${esc(entry.role || 'system')}</span>
+                  <span>${esc(actorName)}</span>
+                  <span>${esc(entry.role === 'system' ? tt('System', 'النظام') : labelOf(ROLE_META[entry.role], entry.role || 'system'))}</span>
                   <span>${esc(fmtDateTime(entry.at))}</span>
                 </div>
               </div>
@@ -117,8 +128,8 @@ export function renderAdminActivity(root) {
       </ol>
     ` : emptyState({
       iconName: 'list',
-      title: 'No matching log entries',
-      text: 'Try a different search or filter.',
+      title: tt('No matching log entries', 'لا إدخالات مطابقة'),
+      text: tt('Try a different search or filter.', 'جرب بحثًا أو فلترًا آخر.'),
     });
   };
 

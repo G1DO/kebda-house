@@ -8,7 +8,9 @@ An interactive, front-end prototype of a complete restaurant management system f
 > **Role explorer (recommended):** [https://g1do.github.io/kebda-house/#/demo](https://g1do.github.io/kebda-house/#/demo)  
 > **Staff demo:** [https://g1do.github.io/kebda-house/#/login](https://g1do.github.io/kebda-house/#/login)
 
-The **Demo roles** page shows all five user types side by side, what each one can access, and a one-click "Enter as…" button for every staff role. It is the easiest way to explain the system in a sales call.
+The **Demo roles** page shows all five user types side by side, what each one can access, and a one-click "Enter as…" button for every staff role. It also contains a **requirement coverage map** with links to every screen and a suggested four-minute walkthrough. It is the easiest way to explain the system in a sales call.
+
+The **language switch** is in the customer header, login screen, admin top bar, POS and kitchen screen. Arabic switches the whole interface to RTL and translates menu items, options, receipts and messages.
 
 ---
 
@@ -16,18 +18,21 @@ The **Demo roles** page shows all five user types side by side, what each one ca
 
 | Area | What you can try |
 | --- | --- |
-| **Customer website** | Browse the menu, customise sizes/extras, add notes, cart, guest checkout, delivery or pickup, coupons, order confirmation and live order tracking. |
-| **Admin dashboard** | Today's sales, live order board, recent orders, top sellers and cashier shift status. |
-| **Orders** | One queue for website and POS orders, filters by status/source/type/date, search, full order details, status flow, cancellation reasons, payments and refunds. |
-| **Menu manager** | Add/edit/archive products, configure option groups, update prices and availability, hide/reorder categories, control featured items. Changes appear instantly on the website and POS. |
-| **POS** | Touch-friendly product grid, sizes/extras, order types (dine-in, takeaway, delivery), customer details, discounts, cash/card payment, receipt printing and recent POS orders. |
-| **Kitchen Display** | Live tickets for website and POS orders, waiting timers, delayed-order highlighting, sound alerts, start preparing / mark ready / hand off. |
-| **Shifts & cash** | Open a shift with a float, record cash in/out and expenses, close the shift with a counted drawer, variance review and full shift history. |
-| **Reports** | Sales by day, source, order type and payment method; best sellers; cancellations with reasons; discounts; shift reconciliation; CSV export. |
-| **Staff & permissions** | Phone + password login, Owner / Manager / Cashier / Kitchen roles, capability restrictions and an audit log. |
-| **Settings** | Restaurant profile, website copy, delivery areas/fees, minimum order, free-delivery threshold, tax, coupons, notifications, JSON backup and demo reset. |
+| **Customer website** | Browse the menu, customise sizes/extras, add notes, cart, guest checkout, delivery or pickup, preferred time, website-only offers and coupons, order confirmation and live tracking. Includes contact, map, WhatsApp and Arabic/English. |
+| **Admin dashboard** | Today's sales, live order board across website/POS/Talabat, recent orders, top sellers and cashier shift status. |
+| **Orders** | One queue for website, POS and Talabat orders; filters by status/source/type/date; search; full order details; requested/confirmed preferred time; status flow; rejection and cancellation reasons; payments and refunds; internal copies. Includes a simulated Talabat import with duplicate protection. |
+| **Menu manager** | Add/edit/archive/restore products and categories, configure sizes/extras in English and Arabic, update prices/photos/availability, hide/reorder categories and control featured items. Changes appear instantly on the website and POS. |
+| **POS** | Touch-friendly product grid, sizes/extras, dine-in/takeaway/delivery, customer details, staff-only discounts, cash and Paymob terminal approval with reference, two receipt copies and recent POS orders with authorised cancellation/refund actions. |
+| **Kitchen Display** | Live website/POS/Talabat tickets, waiting timers, delayed-order highlighting, sound alerts, accept/start preparing/mark ready/hand off, and Talabat references. |
+| **Payments** | Cash, simulated Paymob online success/failure/pending/refund, retry a failed payment on the same order, and in-store terminal approval/decline. No card data is stored. |
+| **Shifts & cash** | Open a shift with a float, record cash in/out and expenses, close the shift with a counted drawer, variance review and full shift history. Card and online sales are tracked separately from the drawer. |
+| **Reports** | Sales and order counts by day/date range, source (website/POS/Talabat), order type and payment method; best sellers; statuses; cancellations with reasons; discount usage; Talabat settlement; shift reconciliation; CSV export. |
+| **Staff & permissions** | Phone + password login, Owner / Manager / Cashier / Kitchen roles, capability restrictions, shift ownership and an audit log. |
+| **Offers & coupons** | A separate owner/manager offers page for website-only percentage or fixed coupons, with minimum order, expiry, Arabic/English titles and visibility control. They never apply at POS. |
+| **Settings** | Restaurant profile in English and Arabic, website copy, opening hours and temporary closure, delivery areas or flat fee, prep/ETA times, minimum order, free-delivery threshold, tax/tax number, receipt footer, notification preferences, JSON backup, error records and demo reset. |
+| **Arabic & English** | One-click language switch anywhere in the app, full RTL layout, Arabic typography, Arabic menu/categories/options, Arabic receipts and messages. |
 
-The screenshots below are from the actual prototype.
+The screenshots below are from the actual prototype (English version). Use the language switch in the app to see the Arabic/RTL version.
 
 ### Customer website
 ![Kebda House customer website](docs/screenshots/home-top.jpeg)
@@ -117,28 +122,33 @@ assets/
   js/
     app.js                  route registration, guards, global interactions
     router.js               tiny hash router
-    data.js                 scope constants, roles, demo seed data
-    store.js                localStorage store, orders, menu, shifts, auth, audit
+    data.js                 scope constants, roles, Arabic fields, demo seed data
+    store.js                localStorage store, orders, menu, shifts, auth, audit,
+                            Talabat import, online payment states, error records
+    i18n.js                 language state, Arabic/English helpers, RTL document
     cart.js                 customer cart + drawer
     components.js           product cards, customizer modal, product browser wiring
-    ui.js                   modals, panels, toasts, badges, receipts
+    ui.js                   modals, panels, toasts, badges, two-copy receipts
     layout.js               customer chrome + admin shell
     icons.js                inline SVG icon set and brand mark
     views/
-      customer.js           home, menu, checkout, confirmation, tracking
+      customer.js           home, menu, checkout, Paymob simulation, tracking
       auth.js               staff login and redirects
-      pos.js                cashier POS
+      pos.js                cashier POS and terminal payment flow
       kds.js                kitchen display
-      admin/                dashboard, orders, menu, staff, shifts, reports,
-                            customers, settings, activity, shared helpers
+      admin/                dashboard, orders, menu, offers, staff, shifts,
+                            reports, customers, settings, activity, helpers
   img/                      logo, favicon and custom SVG food illustrations
 docs/screenshots/           product screenshots
-docs/DEMO-SCRIPT.md         3-minute customer walkthrough
+docs/DEMO-SCRIPT.md         4–5 minute customer walkthrough
+docs/REQUIREMENTS-COVERAGE.md  scope-to-demo coverage map
 ```
 
 ## Scope and status
 
-The prototype covers the modules in the agreed [Restaurant Management System — Features & Scope](https://app.notion.com/p/Restaurant-Management-System-Features-Scope-4330a821b3cc81019a3dca80722d628c) document: customer website and guest checkout, shared menu and order records, order lifecycle, POS, kitchen display, payments/refunds, coupons, delivery settings, customer records, staff permissions, shifts/cash reconciliation, reports, settings, notifications and audit history.
+The prototype covers the modules in the agreed [Restaurant Management System — Features & Scope](https://app.notion.com/p/Restaurant-Management-System-Features-Scope-4330a821b3cc81019a3dca80722d628c) document: customer website and guest checkout, shared menu and order records, order lifecycle, POS, kitchen display, payments/refunds, website-only offers, delivery settings, customer records, staff permissions, shifts/cash reconciliation, reports, settings, notifications, error records and audit history. It is fully bilingual in English and Arabic with an RTL layout.
+
+**Talabat** is simulated in this front-end prototype: the orders screen can import a sample marketplace order, shows the Talabat reference, applies duplicate protection and keeps settlement separate from cash and Paymob. A production connection requires Talabat partner approval and technical onboarding. **Paymob online** and the **in-store terminal** are also simulated; no real money moves and no card data is stored.
 
 Deliberately **not included** (per the agreed scope): inventory/recipes/stock deduction, purchasing, waste, full accounting/payroll/tax filing, multiple branches, driver app/GPS, customer mobile app, loyalty automation, QR table ordering, multiple kitchen stations and offline POS.
 
@@ -149,6 +159,7 @@ Deliberately **not included** (per the agreed scope): inventory/recipes/stock de
 - Use server-side receipt/payment flows and a proper printing setup if browser printing is not enough.
 - Move audit logs, backups and reporting to server-side storage with retention rules.
 - Replace browser storage with transactional server writes. Two tabs can still race if they write at exactly the same moment; the demo merges late orders and refreshes the order counter, but it is not a multi-device database.
+- Product images in the demo are custom illustrations; the menu manager accepts a photo URL so the restaurant’s real photos can replace them without a code change.
 - Add verification for public order tracking. The demo looks up an order by its number or phone without an extra secret; production should use a tracking token or SMS/WhatsApp verification.
 - Connect WhatsApp/SMS notifications once a provider and message workflow are chosen.
 - This prototype is a single-branch model by design.
@@ -157,7 +168,7 @@ Deliberately **not included** (per the agreed scope): inventory/recipes/stock de
 
 The prototype went through two independent review passes: a product audit against the agreed scope and a technical QA review of state, payments, routing, and accessibility. The critical findings were fixed before launch, including paid-only revenue reporting, cash-on-delivery settlement and shift linkage, coupon caps, the kitchen acceptance step, POS delivery minimums and shift ownership, cart price refresh, editable customer/delivery details, stacked-dialog handling, and keyboard access to admin tables.
 
-The final build was exercised in Chromium at desktop (1600×1000) and mobile (390×844) sizes across the customer, admin, POS, kitchen and reports routes with no console errors. See [the demo script](docs/DEMO-SCRIPT.md) for a guided walkthrough.
+The final build was exercised in Chromium at desktop (1600×1000) and mobile (390×844) sizes across the customer, admin, POS, kitchen and reports routes in both English and Arabic with no console errors. The bilingual run covers RTL layout, Arabic menu data, Arabic receipts, online-payment failure/retry, terminal decline/approval, two-copy receipts, Talabat import/duplicate guard, category archive/restore, flat delivery fees and error records. See [the demo script](docs/DEMO-SCRIPT.md) for a guided walkthrough and [the requirements coverage map](docs/REQUIREMENTS-COVERAGE.md) for the scope-to-demo mapping.
 
 ## Credits
 
