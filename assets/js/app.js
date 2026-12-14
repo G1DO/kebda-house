@@ -1,6 +1,6 @@
 import { route, startRouter, navigate, resolveRoute } from './router.js';
 import { currentStaff, subscribe, logout, addErrorRecord, getRestaurant } from './store.js';
-import { can, ROLE_META } from './data.js';
+import { staffCan, ROLE_META } from './data.js';
 import { icon } from './icons.js';
 import { initLang, isArabic, toggleLang, tt, labelOf } from './i18n.js';
 import { adminShell, customerHeader, customerFooter, lockedContent } from './layout.js';
@@ -102,7 +102,7 @@ function renderLocked(resolved) {
     subtitle: tt('Your account does not have access', 'حسابك لا يملك صلاحية الوصول'),
     content: lockedContent({
       title: tt('This section is restricted', 'هذا القسم محظور'),
-      message: tt(`Your ${labelOf(ROLE_META[staff?.role], staff?.role || 'staff')} account does not have permission to open this page. Ask the owner if you need access.`, `حساب ${labelOf(ROLE_META[staff?.role], 'الموظف')} لا يملك صلاحية فتح هذه الصفحة. اطلب من المالك منحك الوصول.`),
+      message: tt(`Your ${labelOf(ROLE_META[staff?.role], staff?.role || 'staff')} account does not have permission to open this page. Ask an Admin with staff permission if you need access.`, `حساب ${labelOf(ROLE_META[staff?.role], 'الموظف')} لا يملك صلاحية فتح هذه الصفحة. اطلب من مدير يملك صلاحية الموظفين منحك الوصول.`),
     }),
   });
   document.title = tt('Restricted — Kebda House Admin', 'محظور — إدارة بيت الكبدة');
@@ -132,11 +132,11 @@ function handleRoute(resolved) {
       navigate(`/login?next=${encodeURIComponent(fullPath)}`);
       return;
     }
-    if (!areaAllowed(staff.role, path)) {
+    if (!areaAllowed(staff, path)) {
       navigate(defaultRouteFor(staff.role));
       return;
     }
-    if (entry.meta.cap && !can(staff.role, entry.meta.cap)) {
+    if (entry.meta.cap && !staffCan(staff, entry.meta.cap)) {
       renderLocked(resolved);
       return;
     }

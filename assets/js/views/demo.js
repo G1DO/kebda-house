@@ -52,10 +52,10 @@ const DEMO_ROLES = [
     labelAr: 'المدير',
     icon: 'settings',
     tone: 'amber',
-    blurb: 'Runs day-to-day operations: menu, orders, shifts, customers and reports. Staff is view-only.',
-    blurbAr: 'يدير التشغيل اليومي: المنيو والطلبات والورديات والعملاء والتقارير. الموظفون للعرض فقط.',
-    bullets: ['Manage menu, orders, discounts and cancellations', 'Open/close shifts and review reports', 'Cannot change restaurant settings or owner account'],
-    bulletsAr: ['إدارة المنيو والطلبات والخصومات والإلغاءات', 'فتح/إغلاق الورديات ومراجعة التقارير', 'لا يغير إعدادات المطعم أو حساب المالك'],
+    blurb: 'Runs day-to-day operations: menu, orders, shifts, customers and reports. Staff access is granted per person.',
+    blurbAr: 'يدير التشغيل اليومي: المنيو والطلبات والورديات والعملاء والتقارير. صلاحية الموظفين تُمنح لكل شخص.',
+    bullets: ['Manage menu, orders, discounts and cancellations', 'Open/close shifts and review reports', 'Individual permissions can be added or removed per staff account'],
+    bulletsAr: ['إدارة المنيو والطلبات والخصومات والإلغاءات', 'فتح/إغلاق الورديات ومراجعة التقارير', 'يمكن منح أو سحب صلاحيات فردية لكل حساب موظف'],
     phone: '01112223344',
     password: 'manager123',
     note: 'Operations',
@@ -108,8 +108,8 @@ const COVERAGE = [
     icon: 'book',
     title: 'Menu & restaurant info',
     titleAr: 'المنيو وبيانات المطعم',
-    items: ['Add, edit, hide, archive and restore categories/products', 'Photos, descriptions, prices, sizes, extras and availability', 'Delivery areas or flat fee, minimum order, prep/ETA times', 'Changes appear on the website and POS instantly'],
-    itemsAr: ['إضافة وتعديل وإخفاء وأرشفة واستعادة الأقسام/المنتجات', 'صور ووصف وأسعار وأحجام وإضافات وتوفر', 'مناطق توصيل أو رسوم ثابتة وحد أدنى ووقت تحضير/توصيل', 'التغييرات تظهر فورًا على الموقع والكاشير'],
+    items: ['Add, edit, hide, archive and restore categories/products', 'Photos, descriptions, prices, sizes, extras and availability', 'Website-only percentage/fixed offers, coupon expiry and minimum order', 'Delivery areas or flat fee, minimum order, prep/ETA times; changes reach website and POS'],
+    itemsAr: ['إضافة وتعديل وإخفاء وأرشفة واستعادة الأقسام/المنتجات', 'صور ووصف وأسعار وأحجام وإضافات وتوفر', 'عروض الموقع فقط بنسبة أو مبلغ، مع انتهاء وحد أدنى للكوبون', 'مناطق توصيل أو رسوم ثابتة وحد أدنى ووقت تحضير/توصيل؛ والتغييرات تصل للموقع والكاشير'],
     href: '#/admin/menu',
     link: 'Open menu manager',
     linkAr: 'افتح إدارة المنيو',
@@ -118,8 +118,8 @@ const COVERAGE = [
     icon: 'clipboard',
     title: 'Shared order management',
     titleAr: 'إدارة طلبات مشتركة',
-    items: ['Website, POS and Talabat in one queue', 'Search by number/phone and filter by date/source/type/status', 'Full status flow with rejection/cancellation reasons', 'Price snapshots and delayed-order highlighting'],
-    itemsAr: ['الموقع والكاشير وطلبات في قائمة واحدة', 'بحث بالرقم/الهاتف وفلترة بالتاريخ/المصدر/النوع/الحالة', 'مسار حالات كامل مع أسباب الرفض/الإلغاء', 'تثبيت الأسعار وإبراز الطلبات المتأخرة'],
+    items: ['Website, POS and Talabat in one queue', 'Search by number/phone and filter by date/source/type/status', 'Full status flow with rejection/cancellation reasons and price snapshots', 'Talabat reference, menu mapping, availability/closure sync, status push and separate settlement'],
+    itemsAr: ['الموقع والكاشير وطلبات في قائمة واحدة', 'بحث بالرقم/الهاتف وفلترة بالتاريخ/المصدر/النوع/الحالة', 'مسار حالات كامل مع أسباب الرفض/الإلغاء وتثبيت الأسعار', 'مرجع طلبات وربط منيو ومزامنة إتاحة/إغلاق وإرسال حالة وتسوية منفصلة'],
     href: '#/admin/orders',
     link: 'Open orders',
     linkAr: 'افتح الطلبات',
@@ -128,8 +128,8 @@ const COVERAGE = [
     icon: 'wallet',
     title: 'Cashier POS & receipts',
     titleAr: 'كاشير ونظام إيصالات',
-    items: ['Dine-in, takeaway and delivery from the same menu', 'Staff-authorised discounts only — no website coupons', 'Cash and card terminal approval with a reference', 'Two receipts: customer copy + restaurant copy, reprint freely'],
-    itemsAr: ['صالة وتيك أواي وتوصيل من نفس المنيو', 'خصومات الموظفين فقط — بدون كوبونات الموقع', 'كاش وموافقة ماكينة البطاقة مع مرجع', 'إيصالان: نسخة العميل + نسخة المطعم، وإعادة طباعة'],
+    items: ['Dine-in, takeaway and delivery from the same menu', 'Staff-authorised discounts only — no website coupons', 'Cash and card terminal approval with a reference', 'Two receipts with printer model, paper width, auto-print option and tax line; reprint freely'],
+    itemsAr: ['صالة وتيك أواي وتوصيل من نفس المنيو', 'خصومات الموظفين فقط — بدون كوبونات الموقع', 'كاش وموافقة ماكينة البطاقة مع مرجع', 'إيصالان مع موديل الطابعة وعرض الورق وخيار الطباعة التلقائية وسطر الضريبة؛ وإعادة طباعة'],
     href: '#/pos',
     link: 'Open POS',
     linkAr: 'افتح الكاشير',
@@ -148,8 +148,8 @@ const COVERAGE = [
     icon: 'card',
     title: 'Payments & Talabat',
     titleAr: 'المدفوعات وطلبات',
-    items: ['Paymob online success/failure/pending and retry', 'Paid only after confirmation, no duplicate orders', 'Refunds recorded; no card data stored', 'Talabat import, reference, duplicate guard and separate settlement'],
-    itemsAr: ['Paymob أونلاين نجاح/فشل/معلق وإعادة المحاولة', 'الدفع بعد التأكيد فقط، بدون طلبات مكررة', 'تسجيل الاسترداد؛ بدون تخزين بيانات البطاقة', 'استيراد طلبات ومرجع وحماية تكرار وتسوية منفصلة'],
+    items: ['Paymob online success/failure/pending/cancelled and retry', 'Paid only after confirmation, no duplicate orders', 'Refund recorded manually or through Paymob (demo); no card data stored', 'Talabat import, duplicate guard, status sync and separate settlement'],
+    itemsAr: ['Paymob أونلاين نجاح/فشل/معلق/ملغي وإعادة المحاولة', 'الدفع بعد التأكيد فقط، بدون طلبات مكررة', 'استرداد يدوي أو عبر Paymob (تجريبي)؛ بدون تخزين بيانات البطاقة', 'استيراد طلبات وحماية تكرار ومزامنة حالة وتسوية منفصلة'],
     href: '#/admin/orders',
     link: 'Try Talabat import',
     linkAr: 'جرب استيراد طلبات',
@@ -158,8 +158,8 @@ const COVERAGE = [
     icon: 'shield',
     title: 'Staff, shifts & permissions',
     titleAr: 'الموظفون والورديات والصلاحيات',
-    items: ['Owner, manager, cashier and kitchen roles', 'Phone + password sign-in and capability matrix', 'Shift open/close, cash in/out, expenses and variance', 'Audit log records who did what and when'],
-    itemsAr: ['أدوار المالك والمدير والكاشير والمطبخ', 'دخول برقم الهاتف وكلمة المرور ومصفوفة صلاحيات', 'فتح/إغلاق وردية وكاش داخل/خارج ومصروفات وفرق', 'سجل تدقيق يوضح من فعل ماذا ومتى'],
+    items: ['Owner, manager, cashier and kitchen roles', 'Role defaults plus individual grant/deny permissions per person', 'Staff cannot change their own permissions; only staff-permitted Admins can', 'Shift open/close, cash in/out, expenses, variance and audit log'],
+    itemsAr: ['أدوار المالك والمدير والكاشير والمطبخ', 'صلاحيات افتراضية للدور مع منح/سحب فردي لكل شخص', 'الموظف لا يغير صلاحياته بنفسه؛ فقط مدير يملك صلاحية الموظفين', 'فتح/إغلاق وردية وكاش داخل/خارج ومصروفات وفرق وسجل تدقيق'],
     href: '#/admin/staff',
     link: 'Open staff & roles',
     linkAr: 'افتح الموظفين والصلاحيات',
@@ -168,11 +168,21 @@ const COVERAGE = [
     icon: 'chart',
     title: 'Reports & settings',
     titleAr: 'التقارير والإعدادات',
-    items: ['Sales by day/source/type/payment method', 'Best sellers, statuses, cancellations and discounts', 'Shift summaries, cash differences and CSV export', 'Restaurant, delivery, offers, notifications and backups'],
-    itemsAr: ['المبيعات حسب اليوم/المصدر/النوع/طريقة الدفع', 'الأكثر مبيعًا والحالات والإلغاءات والخصومات', 'ملخصات الورديات وفروق النقدية وتصدير CSV', 'المطعم والتوصيل والعروض والتنبيهات والنسخ الاحتياطي'],
+    items: ['Sales by day/source/type/payment method', 'Best sellers, statuses, cancellations and discounts', 'Shift summaries, cash differences and CSV export', 'Restaurant, delivery, tax display, receipts/printing, notifications and backups'],
+    itemsAr: ['المبيعات حسب اليوم/المصدر/النوع/طريقة الدفع', 'الأكثر مبيعًا والحالات والإلغاءات والخصومات', 'ملخصات الورديات وفروق النقدية وتصدير CSV', 'المطعم والتوصيل وعرض الضريبة والإيصالات/الطباعة والتنبيهات والنسخ الاحتياطي'],
     href: '#/admin/reports',
     link: 'Open reports',
     linkAr: 'افتح التقارير',
+  },
+  {
+    icon: 'clipboard',
+    title: 'Launch checks & client inputs',
+    titleAr: 'فحوصات الإطلاق ومدخلات العميل',
+    items: ['Printer model, paper width and auto-print confirmation', 'Tax wording, tax number and Paymob merchant account', 'Talabat partner approval and technical onboarding', 'Device, hosting, data ownership and staff handover checks'],
+    itemsAr: ['تأكيد موديل الطابعة وعرض الورق والطباعة التلقائية', 'صيغة الضريبة والرقم الضريبي وحساب Paymob', 'موافقة طلبات والتأهيل التقني', 'فحوصات الأجهزة والاستضافة وملكية البيانات وتسليم الموظفين'],
+    href: '#/admin/settings',
+    link: 'Open settings',
+    linkAr: 'افتح الإعدادات',
   },
   {
     icon: 'globe',
@@ -185,6 +195,20 @@ const COVERAGE = [
     linkAr: 'بدّل اللغة من الأعلى',
     toggle: true,
   },
+];
+
+const SCOPE_EXCLUSIONS = [
+  ['Inventory, recipes, stock deduction, purchasing or waste tracking', 'المخزون والوصفات والخصم الآلي من المخزون والمشتريات والهالك'],
+  ['Full accounting, payroll or tax filing', 'المحاسبة الكاملة والرواتب والإقرارات الضريبية'],
+  ['Multiple branches, driver app or live driver tracking', 'فروع متعددة أو تطبيق سواق أو تتبع مباشر'],
+  ['Customer mobile app, loyalty programme or table reservations', 'تطبيق عملاء أو برنامج ولاء أو حجز طاولات'],
+  ['QR table ordering, extra kitchen stations or offline POS', 'طلب بالـ QR أو محطات مطبخ إضافية أو كاشير دون إنترنت'],
+  ['Split payments, kitchen-ticket printing or automatic WhatsApp/SMS', 'دفع مقسم أو طباعة تذاكر مطبخ أو واتساب/SMS تلقائي'],
+  ['Direct Paymob terminal connection, if the provider does not support it', 'الربط المباشر بماكينة Paymob إذا لم يدعمه المزود'],
+  ['Importing existing products, customers or order history', 'استيراد منتجات أو عملاء أو سجل طلبات قديم'],
+  ['Extra languages, custom reports, special order rules or extra training/support', 'لغات إضافية أو تقارير مخصصة أو قواعد طلب خاصة أو تدريب/دعم إضافي'],
+  ['Content writing, translation or photo editing', 'كتابة المحتوى أو الترجمة أو تعديل الصور'],
+  ['Government/third-party e-invoicing connection', 'ربط بمنظومة الفاتورة الإلكترونية الحكومية'],
 ];
 
 function currentRoleCard(staff) {
@@ -330,7 +354,7 @@ export function renderDemoRoles(root) {
               <p class="kicker">${tt('Who can do what', 'من يفعل ماذا')}</p>
               <h2>${tt('The same rules, visible at a glance.', 'نفس القواعد، واضحة بنظرة.')}</h2>
             </div>
-            <span class="badge badge--soft badge--slate">${icon('shield', 13)} ${tt('Role-based access', 'وصول حسب الدور')}</span>
+            <span class="badge badge--soft badge--slate">${icon('shield', 13)} ${tt('Role defaults + per-person overrides', 'افتراضي الدور + صلاحيات فردية')}</span>
           </div>
           <div class="table-wrap demo-matrix">
             <table class="table">
@@ -350,7 +374,22 @@ export function renderDemoRoles(root) {
               </tbody>
             </table>
           </div>
-          <p class="table-note">${icon('info', 14)} ${tt('Sensitive actions — price edits, discounts, cancellations, refunds, reports, shifts and staff accounts — are restricted and recorded in the activity log. In production these rules must also be enforced on the server.', 'الإجراءات الحساسة — تعديل الأسعار والخصومات والإلغاءات والاستردادات والتقارير والورديات وحسابات الموظفين — مقيدة ومسجلة في سجل النشاط. في الإنتاج يجب تطبيقها على الخادم أيضًا.')}</p>
+          <p class="table-note">${icon('info', 14)} ${tt('This table shows role defaults. Open Staff & roles to grant or remove capabilities for one person. Staff cannot change their own permissions, and sensitive actions are recorded in the activity log. In production these rules must also be enforced on the server.', 'هذا الجدول يعرض صلاحيات الدور الافتراضية. افتح الموظفين والصلاحيات لمنح أو سحب صلاحيات لشخص واحد. الموظف لا يغير صلاحياته بنفسه، والإجراءات الحساسة تُسجل في سجل النشاط. في الإنتاج يجب تطبيقها على الخادم أيضًا.')}</p>
+        </div>
+      </section>
+
+      <section class="demo-exclusions-section">
+        <div class="container">
+          <div class="section-head">
+            <div>
+              <p class="kicker">${icon('info', 14)} ${tt('Scope boundaries', 'حدود النطاق')}</p>
+              <h2>${tt('Deliberately not included.', 'غير مشمول بقصد.')}</h2>
+              <p class="section-head__sub">${tt('These stay outside the starting scope unless the restaurant selects them separately.', 'هذه خارج النطاق الأساسي إلا إذا اختارها المطعم بشكل منفصل.')}</p>
+            </div>
+          </div>
+          <ul class="scope-exclusions">
+            ${SCOPE_EXCLUSIONS.map(([en, ar]) => `<li>${icon('x', 12)} <span>${esc(tt(en, ar))}</span></li>`).join('')}
+          </ul>
         </div>
       </section>
 

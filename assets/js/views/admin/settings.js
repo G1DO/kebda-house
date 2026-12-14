@@ -91,10 +91,16 @@ export function renderAdminSettings(root) {
               </select>
             </label>
             <label class="field"><span>${tt('Flat delivery fee (EGP)', 'رسوم التوصيل الثابتة (ج.م)')}</span><input class="input" type="number" name="flatFee" min="0" step="1" value="${delivery.flatFee ?? 25}"></label>
-            <label class="field"><span>${tt('Tax rate (%)', 'نسبة الضريبة (%)')}</span><input class="input" type="number" name="taxRate" min="0" max="100" step="0.5" value="${restaurant.taxRate}"><small>${tt('0 keeps menu prices tax-inclusive.', '0 يجعل أسعار المنيو شاملة الضريبة.')}</small></label>
+            <label class="field"><span>${tt('Tax rate (%)', 'نسبة الضريبة (%)')}</span><input class="input" type="number" name="taxRate" min="0" max="100" step="0.5" value="${restaurant.taxRate}"><small>${tt('0 disables tax lines on receipts.', '0 يعطل سطور الضريبة على الإيصالات.')}</small></label>
+            <label class="field"><span>${tt('Tax display', 'طريقة عرض الضريبة')}</span>
+              <select class="input" name="taxMode">
+                <option value="inclusive" ${restaurant.taxMode !== 'exclusive' ? 'selected' : ''}>${tt('Included in menu prices', 'شاملة في أسعار المنيو')}</option>
+                <option value="exclusive" ${restaurant.taxMode === 'exclusive' ? 'selected' : ''}>${tt('Added at checkout', 'تُضاف عند الدفع')}</option>
+              </select>
+            </label>
             <label class="field"><span>${tt('Tax / business number', 'الرقم الضريبي / التجاري')}</span><input class="input" name="taxNumber" value="${esc(restaurant.taxNumber || '')}" dir="ltr"></label>
-            <label class="field"><span>${tt('Receipt footer (English)', 'تذييل الإيصال (إنجليزي)')}</span><input class="input" name="receiptFooter" value="${esc(restaurant.receiptFooter || '')}"></label>
-            <label class="field"><span>${tt('Receipt footer (Arabic)', 'تذييل الإيصال (عربي)')}</span><input class="input" name="receiptFooterAr" value="${esc(restaurant.receiptFooterAr || '')}"></label>
+            <label class="field"><span>${tt('Tax note (English)', 'ملاحظة الضريبة (إنجليزي)')}</span><input class="input" name="taxNote" value="${esc(restaurant.taxNote || '')}" placeholder="Prices include 14% VAT"></label>
+            <label class="field"><span>${tt('Tax note (Arabic)', 'ملاحظة الضريبة (عربي)')}</span><input class="input" name="taxNoteAr" value="${esc(restaurant.taxNoteAr || '')}" placeholder="الأسعار تشمل ضريبة القيمة المضافة"></label>
             <label class="field field--full"><span>${tt('Temporary closure message (English)', 'رسالة الإغلاق المؤقت (إنجليزي)')}</span><input class="input" name="closureMessage" value="${esc(restaurant.closureMessage || '')}"></label>
             <label class="field field--full"><span>${tt('Temporary closure message (Arabic)', 'رسالة الإغلاق المؤقت (عربي)')}</span><input class="input" name="closureMessageAr" value="${esc(restaurant.closureMessageAr || '')}"></label>
           </div>
@@ -109,6 +115,42 @@ export function renderAdminSettings(root) {
             <label class="check-toggle"><input type="checkbox" name="sound" ${restaurant.notifications?.sound ? 'checked' : ''}><span>${tt('Kitchen sound alert for new orders', 'تنبيه صوتي للمطبخ عند الطلبات الجديدة')}</span></label>
             <label class="check-toggle"><input type="checkbox" name="visual" ${restaurant.notifications?.visual !== false ? 'checked' : ''}><span>${tt('Visual alert on the dashboard', 'تنبيه بصري على لوحة التحكم')}</span></label>
             <label class="field field--inline"><span>${tt('Delay alert after (minutes)', 'تنبيه التأخير بعد (دقائق)')}</span><input class="input input--sm" type="number" name="delayMinutes" min="5" max="60" value="${restaurant.notifications?.delayMinutes || 15}"></label>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card__head"><div><h2>${icon('printer', 18)} ${tt('Receipts & printing', 'الإيصالات والطباعة')}</h2><p>${tt('Two POS copies share one order snapshot. The Paymob terminal slip and any kitchen ticket are separate documents.', 'نسختا الكاشير من نفس الطلب. إيصال ماكينة Paymob وتذكرة المطبخ مستندان منفصلان.')}</p></div></div>
+          <div class="settings-grid">
+            <label class="field"><span>${tt('Receipt printer model', 'موديل طابعة الإيصالات')}</span><input class="input" name="printerModel" value="${esc(restaurant.receipt?.printerModel || '')}" placeholder="Epson TM-T20III"></label>
+            <label class="field"><span>${tt('Printer connection', 'اتصال الطابعة')}</span>
+              <select class="input" name="printerConnection" dir="ltr">
+                <option value="USB" ${restaurant.receipt?.connection !== 'LAN' && restaurant.receipt?.connection !== 'Bluetooth' ? 'selected' : ''}>USB</option>
+                <option value="LAN" ${restaurant.receipt?.connection === 'LAN' ? 'selected' : ''}>LAN / Ethernet</option>
+                <option value="Bluetooth" ${restaurant.receipt?.connection === 'Bluetooth' ? 'selected' : ''}>Bluetooth</option>
+              </select>
+            </label>
+            <label class="field"><span>${tt('Paper width', 'عرض الورق')}</span>
+              <select class="input" name="paperWidth" dir="ltr">
+                <option value="80" ${restaurant.receipt?.paperWidth !== '58' ? 'selected' : ''}>80 mm</option>
+                <option value="58" ${restaurant.receipt?.paperWidth === '58' ? 'selected' : ''}>58 mm</option>
+              </select>
+            </label>
+            <label class="field field--full"><span>${tt('Customer receipt footer (English)', 'تذييل إيصال العميل (إنجليزي)')}</span><input class="input" name="customerFooter" value="${esc(restaurant.receipt?.customerFooter || restaurant.receiptFooter || '')}"></label>
+            <label class="field field--full"><span>${tt('Customer receipt footer (Arabic)', 'تذييل إيصال العميل (عربي)')}</span><input class="input" name="customerFooterAr" value="${esc(restaurant.receipt?.customerFooterAr || restaurant.receiptFooterAr || '')}"></label>
+            <label class="field field--full"><span>${tt('Restaurant copy footer (English)', 'تذييل نسخة المطعم (إنجليزي)')}</span><input class="input" name="restaurantFooter" value="${esc(restaurant.receipt?.restaurantFooter || '')}"></label>
+            <label class="field field--full"><span>${tt('Restaurant copy footer (Arabic)', 'تذييل نسخة المطعم (عربي)')}</span><input class="input" name="restaurantFooterAr" value="${esc(restaurant.receipt?.restaurantFooterAr || '')}"></label>
+            <label class="check-toggle field--full"><input type="checkbox" name="autoPrint" ${restaurant.receipt?.autoPrint ? 'checked' : ''}><span>${tt('Print both POS copies automatically after every confirmed sale', 'طباعة نسختي الكاشير تلقائيًا بعد كل عملية بيع مؤكدة')}</span></label>
+          </div>
+          <p class="table-note">${icon('info', 14)} ${tt('Demo note: the browser print dialog is the printer. Confirm the real printer model, paper width and auto-print choice with the restaurant before launch.', 'ملاحظة العرض: نافذة طباعة المتصفح هي الطابعة. أكد موديل الطابعة الحقيقية وعرض الورق وخيار الطباعة التلقائية مع المطعم قبل التشغيل.')}</p>
+        </section>
+
+        <section class="card">
+          <div class="card__head"><div><h2>${icon('shield', 18)} ${tt('Payments & integrations', 'المدفوعات والتكاملات')}</h2><p>${tt('Provider access is external to the software and must be approved before production.', 'وصول مزودي الخدمة خارج النظام ويجب اعتماده قبل التشغيل الفعلي.')}</p></div></div>
+          <div class="integration-status">
+            <div><span class="badge badge--soft badge--amber">${tt('Simulated', 'محاكاة')}</span><strong>${tt('Paymob online', 'Paymob أونلاين')}</strong><p>${tt('Paid only after gateway confirmation; failed payments retry on the same order.', 'الدفع بعد تأكيد البوابة فقط؛ الدفع الفاشل يعيد المحاولة على نفس الطلب.')}</p></div>
+            <div><span class="badge badge--soft badge--amber">${tt('Simulated', 'محاكاة')}</span><strong>${tt('Paymob terminal', 'ماكينة Paymob')}</strong><p>${tt('The cashier records an approved terminal reference. A decline never marks the sale paid.', 'يسجل الكاشير مرجع الماكينة بعد الموافقة. الرفض لا يجعل البيع مدفوعًا.')}</p></div>
+            <div><span class="badge badge--soft badge--blue">${tt('Demo approval', 'موافقة تجريبية')}</span><strong>${tt('Talabat integration', 'تكامل طلبات')}</strong><p>${tt('Menu, availability, closure and status sync are simulated on the Orders page.', 'مزامنة المنيو والإتاحة والإغلاق والحالة محاكاة في صفحة الطلبات.')}</p></div>
+            <div><span class="badge badge--soft badge--green">${tt('Protected', 'محمي')}</span><strong>${tt('Card data', 'بيانات البطاقة')}</strong><p>${tt('No card numbers, PINs or security codes are stored in this demo.', 'لا تُخزن أرقام البطاقات أو الرموز السرية في هذا العرض.')}</p></div>
           </div>
         </section>
       </form>
@@ -333,8 +375,20 @@ export function renderAdminSettings(root) {
       prepTime: String(data.get('prepTime') || ''),
       prepTimeAr: String(data.get('prepTimeAr') || ''),
       taxNumber: String(data.get('taxNumber') || ''),
-      receiptFooter: String(data.get('receiptFooter') || ''),
-      receiptFooterAr: String(data.get('receiptFooterAr') || ''),
+      taxMode: String(data.get('taxMode') || 'inclusive'),
+      taxNote: String(data.get('taxNote') || ''),
+      taxNoteAr: String(data.get('taxNoteAr') || ''),
+      receipt: {
+        ...(state.restaurant.receipt || {}),
+        printerModel: String(data.get('printerModel') || '').trim(),
+        connection: String(data.get('printerConnection') || 'USB'),
+        paperWidth: String(data.get('paperWidth') || '80'),
+        autoPrint: data.get('autoPrint') === 'on',
+        customerFooter: String(data.get('customerFooter') || ''),
+        customerFooterAr: String(data.get('customerFooterAr') || ''),
+        restaurantFooter: String(data.get('restaurantFooter') || ''),
+        restaurantFooterAr: String(data.get('restaurantFooterAr') || ''),
+      },
       taxRate,
       delivery: {
         ...state.restaurant.delivery,

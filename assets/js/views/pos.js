@@ -3,12 +3,12 @@ import {
   getState, getProducts, getCategories, getRestaurant, currentStaff, getOpenShift, getShiftSummary,
   getOrders, createOrder, quoteOrder, subscribe,
 } from '../store.js';
-import { can, ROLE_META, CATEGORY_ART, PAYMENT_METHODS, ORDER_TYPES } from '../data.js';
+import { staffCan, ROLE_META, CATEGORY_ART, PAYMENT_METHODS, ORDER_TYPES } from '../data.js';
 import {
   esc, money, sum, fmtTime, fmtWaiting, timeAgo, fmtPhone, normPhone, initials,
 } from '../utils.js';
 import {
-  toast, openModal, openPanel, openReceiptOptions, statusBadge, paymentBadge, optionsSummary,
+  toast, openModal, openPanel, openReceiptOptions, statusBadge, paymentBadge, optionsSummary, printReceipt, taxLabel,
 } from '../ui.js';
 import { openProductModal } from '../components.js';
 import { openShiftModal } from './admin/common.js';
@@ -20,7 +20,7 @@ export function renderPos(root) {
   document.body.className = 'area-pos';
   const me = currentStaff();
   const role = me?.role || 'cashier';
-  const canManagePos = can(role, 'pos');
+  const canManagePos = staffCan(me, 'pos');
   if (!canManagePos) {
     location.hash = '#/login';
     return null;
@@ -252,7 +252,7 @@ export function renderPos(root) {
       <div><span>${tt('Subtotal', 'المجموع الفرعي')}</span><span>${money(q.subtotal)}</span></div>
       ${q.discount ? `<div class="is-discount"><span>${tt('Discount', 'الخصم')}${q.discount.type === 'percent' ? ` (${q.discount.value}%)` : ''}</span><span>−${money(q.discount.amount)}</span></div>` : ''}
       ${ticket.type === 'delivery' ? `<div><span>${tt('Delivery', 'التوصيل')} · ${esc(pickText(restaurant.delivery.areas.find((a) => a.name === ticket.area), 'name'))}</span><span>${q.deliveryFee ? money(q.deliveryFee) : tt('Free', 'مجاني')}</span></div>` : ''}
-      ${q.tax ? `<div><span>${tt('Tax', 'الضريبة')}</span><span>${money(q.tax)}</span></div>` : ''}
+      ${q.tax ? `<div><span>${taxLabel()}</span><span>${money(q.tax)}</span></div>` : ''}
       <div class="pos-totals__grand"><span>${tt('Total', 'الإجمالي')}</span><strong>${money(q.total)}</strong></div>
     `;
     chargeTotal.textContent = money(q.total);
@@ -420,7 +420,7 @@ export function renderPos(root) {
   });
 
   function openDiscountModal() {
-    if (!can(role, 'discounts')) {
+    if (!staffCan(me, 'discounts')) {
       toast(tt('You do not have permission to apply discounts.', 'ليس لديك صلاحية تطبيق الخصومات.'), { type: 'error' });
       return;
     }
@@ -487,7 +487,7 @@ export function renderPos(root) {
       toast(tt('Add at least one item before charging.', 'أضف صنفًا واحدًا على الأقل قبل التحصيل.'), { type: 'error' });
       return;
     }
-    if (!can(role, 'payments')) {
+    if (!staffCan(me, 'payments')) {
       toast(tt('You do not have permission to record payments.', 'ليس لديك صلاحية تسجيل المدفوعات.'), { type: 'error' });
       return;
     }
@@ -502,7 +502,7 @@ export function renderPos(root) {
       });
       return;
     }
-    if (role === 'cashier' && shift.staffId !== me?.id) {
+    if (!staffCan(me, 'shifts_manage') && shift.staffId !== me?.id) {
       toast(tt('Another cashier has the open shift. Ask a manager to close it first.', 'يوجد كاشير آخر على الوردية. اطلب من المدير إغلاقها أولًا.'), { type: 'error' });
       return;
     }
@@ -554,7 +554,7 @@ export function renderPos(root) {
             <div><span>${tt('Subtotal', 'المجموع الفرعي')}</span><span>${money(q.subtotal)}</span></div>
             ${q.discount ? `<div><span>${tt('Discount', 'الخصم')}</span><span>−${money(q.discount.amount)}</span></div>` : ''}
             ${q.deliveryFee ? `<div><span>${tt('Delivery', 'التوصيل')}</span><span>${money(q.deliveryFee)}</span></div>` : ''}
-            ${q.tax ? `<div><span>${tt('Tax', 'الضريبة')}</span><span>${money(q.tax)}</span></div>` : ''}
+            ${q.tax ? `<div><span>${taxLabel()}</span><span>${money(q.tax)}</span></div>` : ''}
             <div class="charge-totals__grand"><span>${tt('Charge', 'المطلوب')}</span><strong>${money(q.total)}</strong></div>
           </div>
           ${isCard ? `
@@ -607,6 +607,9 @@ export function renderPos(root) {
           }
           closeModal();
           toast(tt(`${order.number} charged — ${money(order.total)}`, `تم تحصيل ${order.number} — ${money(order.total)}`), { type: 'success' });
+          if (getRestaurant().receipt?.autoPrint) {
+            printReceipt(order, { mode: 'both' });
+          }
           openSuccessModal(order);
           resetTicket();
         });
@@ -629,6 +632,9 @@ export function renderPos(root) {
             <button type="button" class="btn btn--primary" data-print-sale>${icon('printer', 16)} ${tt('Print both receipts', 'طباعة النسختين')}</button>
             <button type="button" class="btn btn--ghost" data-close>${tt('New sale', 'بيع جديد')}</button>
           </div>
+          <p class="pos-success__hint">${icon('info', 12)} ${getRestaurant().receipt?.autoPrint
+            ? tt('Both copies were sent to the printer automatically.', 'تم إرسال النسختين للطابعة تلقائيًا.')
+            : tt('Auto-print is off. Print both copies now, or enable it in Settings → Receipts & printing.', 'الطباعة التلقائية متوقفة. اطبع النسختين الآن أو فعّلها من الإعدادات ← الإيصالات والطباعة.')}</p>
           <a href="#/admin/orders" class="link-btn link-btn--muted">${tt('View in orders', 'عرض في الطلبات')} ${icon('arrowRight', 13)}</a>
         </div>
       `,

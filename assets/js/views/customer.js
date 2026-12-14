@@ -8,7 +8,7 @@ import {
 import { getCart, clearCart, syncCartPrices } from '../cart.js';
 import { STATUS, PAYMENT_METHODS, PAYMENT_STATUS, CATEGORY_ART } from '../data.js';
 import {
-  toast, printReceipt, statusBadge, paymentBadge, emptyState, whatsappLink, openModal, optionsSummary,
+  toast, printReceipt, statusBadge, paymentBadge, emptyState, whatsappLink, openModal, optionsSummary, taxLabel,
 } from '../ui.js';
 import {
   esc, money, fmtDateTime, normPhone, timeAgo,
@@ -664,7 +664,7 @@ export function renderCheckout(root, { query = {} } = {}) {
       <div><span>${tt('Subtotal', 'المجموع الفرعي')}</span><strong>${money(q.subtotal)}</strong></div>
       ${q.discount ? `<div class="summary-totals__discount"><span>${tt('Discount', 'الخصم')} · ${esc(isArabic() && q.discount.codeAr ? q.discount.codeAr : q.discount.code)}</span><strong>−${money(q.discount.amount)}</strong></div>` : ''}
       <div><span>${orderType === 'delivery' ? tt('Delivery', 'التوصيل') : tt('Pickup', 'الاستلام')}</span><strong>${q.deliveryFee ? money(q.deliveryFee) : tt('Free', 'مجاني')}</strong></div>
-      ${q.tax ? `<div><span>${tt('Tax', 'الضريبة')}</span><strong>${money(q.tax)}</strong></div>` : ''}
+      ${q.tax ? `<div><span>${taxLabel()}</span><strong>${money(q.tax)}</strong></div>` : ''}
       <div class="summary-totals__grand"><span>${tt('Total', 'الإجمالي')}</span><strong>${money(q.total)}</strong></div>
       ${orderType === 'delivery' ? `<p class="summary-totals__note">${q.minOrderMet ? tt('Delivery minimum met.', 'تم الوصول للحد الأدنى للتوصيل.') : tt(`Add ${money(q.minOrder - q.subtotal)} more to reach the ${money(q.minOrder)} delivery minimum.`, `أضف ${money(q.minOrder - q.subtotal)} للوصول للحد الأدنى ${money(q.minOrder)} للتوصيل.`)}</p>` : ''}
     `;
@@ -1047,7 +1047,7 @@ function orderStatusCard(order, { confirmation = false } = {}) {
             <div><span>${tt('Subtotal', 'المجموع الفرعي')}</span><span>${money(order.subtotal)}</span></div>
             ${order.discount ? `<div><span>${tt('Discount', 'الخصم')} (${esc(isArabic() && order.discount.codeAr ? order.discount.codeAr : order.discount.code)})</span><span>−${money(order.discount.amount)}</span></div>` : ''}
             ${order.deliveryFee ? `<div><span>${tt('Delivery', 'التوصيل')}</span><span>${money(order.deliveryFee)}</span></div>` : ''}
-            ${order.tax ? `<div><span>${tt('Tax', 'الضريبة')}</span><span>${money(order.tax)}</span></div>` : ''}
+            ${order.tax ? `<div><span>${taxLabel()}</span><span>${money(order.tax)}</span></div>` : ''}
             <div class="track-totals__grand"><span>${tt('Total', 'الإجمالي')}</span><span>${money(order.total)}</span></div>
           </div>
         </div>

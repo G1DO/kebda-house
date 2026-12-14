@@ -2,14 +2,15 @@ import { adminShell } from '../../layout.js';
 import { icon } from '../../icons.js';
 import {
   getOrders, getOrder, subscribe, setOrderStatus, cancelOrder, markOrderPaid, refundOrder, currentStaff, getState, updateOrderCustomer,
-  importTalabatOrder, requestCancellation, setPreferredTimeStatus,
+  importTalabatOrder, requestCancellation, setPreferredTimeStatus, getTalabat, syncTalabatMenu, syncTalabatClosure,
+  pushTalabatStatus, markTalabatSettled, setPaymentStatus,
 } from '../../store.js';
-import { STATUS, can, SOURCES, ORDER_TYPES, PAYMENT_METHODS } from '../../data.js';
+import { STATUS, staffCan, SOURCES, ORDER_TYPES, PAYMENT_METHODS } from '../../data.js';
 import {
   esc, money, fmtTime, fmtDateTime, fmtWaiting, fmtPhone, timeAgo, isToday, addDays, startOfDay, minutesSince,
 } from '../../utils.js';
 import {
-  statusBadge, paymentBadge, sourceBadge, openPanel, openModal, toast, confirmDialog, openReceiptOptions, optionsSummary, emptyState, shiftReference,
+  statusBadge, paymentBadge, sourceBadge, openPanel, openModal, toast, confirmDialog, openReceiptOptions, optionsSummary, emptyState, shiftReference, taxLabel,
 } from '../../ui.js';
 import { nextAction, paymentMethodLabel } from './common.js';
 import {
@@ -28,9 +29,51 @@ const STATUS_FILTERS = [
   { key: 'cancelled', label: 'Cancelled', labelAr: 'ملغي' },
 ];
 
+function talabatPanel(talabat, staff) {
+  const products = getState().products.filter((p) => !p.archived && !p.hidden);
+  const available = products.filter((p) => p.available);
+  const optionGroups = products.reduce((total, p) => total + (p.options?.length || 0), 0);
+  const canSync = staffCan(staff, 'orders_manage') || staffCan(staff, 'settings_view');
+  const restaurant = getState().restaurant;
+  const restaurantOpen = restaurant.isOpen && !restaurant.temporaryClosed;
+  const log = talabat.log || [];
+  return `
+    <section class="card talabat-panel" data-talabat-panel>
+      <div class="talabat-panel__head">
+        <div class="talabat-panel__brand">
+          <span class="talabat-panel__logo">${icon('bike', 20)}</span>
+          <div>
+            <h2>${tt('Talabat integration', 'تكامل طلبات')}</h2>
+            <p>${tt('Simulated partner connection — production requires Talabat approval and onboarding.', 'اتصال شريك محاكاة — التشغيل الفعلي يحتاج موافقة طلبات والتأهيل.')}</p>
+          </div>
+        </div>
+        <span class="badge badge--soft ${talabat.approved ? 'badge--green' : 'badge--slate'}">${talabat.approved ? tt('Approved (demo)', 'معتمد (تجريبي)') : tt('Not connected', 'غير متصل')} · ${esc(talabat.partnerRef || '—')}</span>
+      </div>
+      <div class="talabat-stats">
+        <div><span>${tt('Menu mapping', 'ربط المنيو')}</span><strong>${products.length} / ${products.length}</strong><small>${optionGroups} ${tt('option groups matched', 'مجموعة خيارات مطابقة')}</small></div>
+        <div><span>${tt('Sold-out sync', 'مزامنة النفاد')}</span><strong>${available.length} ${tt('available', 'متاح')}</strong><small>${talabat.menuSync ? tt('Synced', 'تمت المزامنة') : tt('Not synced', 'لم تتم')}</small></div>
+        <div><span>${tt('Restaurant availability', 'إتاحة المطعم')}</span><strong>${restaurantOpen ? tt('Open', 'مفتوح') : tt('Closed', 'مغلق')}</strong><small>${talabat.lastClosureSyncAt ? `${tt('Synced', 'مزامن')} · ${esc(fmtDateTime(talabat.lastClosureSyncAt))}` : tt('Not synced', 'لم تتم المزامنة')}</small></div>
+        <div><span>${tt('Payment & settlement', 'الدفع والتسوية')}</span><strong>${tt('Separate', 'منفصل')}</strong><small>${tt('Never added to the cash drawer', 'لا يُضاف لدرج النقدية')}</small></div>
+      </div>
+      <div class="talabat-panel__actions">
+        ${canSync ? `
+          <button type="button" class="btn btn--ghost btn--sm" data-sync-talabat-menu>${icon('refresh', 14)} ${tt('Push menu availability', 'إرسال إتاحة المنيو')}</button>
+          <button type="button" class="btn btn--ghost btn--sm" data-sync-talabat-closure>${icon('clock', 14)} ${tt('Push open/closed status', 'إرسال حالة الفتح/الإغلاق')}</button>
+        ` : `<span class="muted small">${tt('View only — a manager or owner can sync.', 'عرض فقط — المدير أو المالك يمكنه المزامنة.')}</span>`}
+        <span class="talabat-panel__last">${icon('clock', 12)} ${tt('Last menu sync', 'آخر مزامنة منيو')}: ${talabat.lastMenuSyncAt ? esc(fmtDateTime(talabat.lastMenuSyncAt)) : '—'}</span>
+      </div>
+      <details class="talabat-log">
+        <summary>${tt(`Sync log (${log.length})`, `سجل المزامنة (${log.length})`)}</summary>
+        <ul>
+          ${log.slice(0, 6).map((entry) => `<li><span>${esc(fmtDateTime(entry.at))}</span><strong>${esc(tt(entry.label, entry.labelAr))}</strong><small>${esc(tt(entry.detail, entry.detailAr))}</small></li>`).join('') || `<li class="muted">${tt('No sync events yet.', 'لا توجد أحداث مزامنة بعد.')}</li>`}
+        </ul>
+      </details>
+    </section>
+  `;
+}
+
 export function renderAdminOrders(root, { query = {} } = {}) {
   const staff = currentStaff();
-  const role = staff?.role || 'owner';
   const lastTalabat = getOrders().find((o) => o.source === 'talabat');
   const filters = {
     status: query.status && STATUS_FILTERS.some((s) => s.key === query.status) ? query.status : 'all',
@@ -45,8 +88,8 @@ export function renderAdminOrders(root, { query = {} } = {}) {
     title: tt('Orders', 'الطلبات'),
     subtitle: tt('One queue for website, POS and Talabat', 'قائمة واحدة للموقع والكاشير وطلبات'),
     actions: [
-      can(role, 'orders_manage') ? `<button type="button" class="btn btn--ghost btn--sm" data-import-talabat>${icon('bike', 15)} ${tt('Simulate Talabat order', 'محاكاة طلب طلبات')}</button>` : '',
-      can(role, 'pos') ? `<a href="#/pos" class="btn btn--primary btn--sm">${icon('plus', 15)} ${tt('New POS sale', 'بيع كاشير جديد')}</a>` : '',
+      staffCan(staff, 'orders_manage') ? `<button type="button" class="btn btn--ghost btn--sm" data-import-talabat>${icon('bike', 15)} ${tt('Simulate Talabat order', 'محاكاة طلب طلبات')}</button>` : '',
+      staffCan(staff, 'pos') ? `<a href="#/pos" class="btn btn--primary btn--sm">${icon('plus', 15)} ${tt('New POS sale', 'بيع كاشير جديد')}</a>` : '',
     ].join(''),
     content: `
       <section class="orders-toolbar card">
@@ -93,9 +136,10 @@ export function renderAdminOrders(root, { query = {} } = {}) {
           <span class="orders-count" data-orders-count></span>
         </div>
         <p class="orders-toolbar__note">${icon('info', 13)} ${tt('Talabat is simulated in this demo. Production intake requires Talabat approval and technical onboarding.', 'طلبات محاكاة في هذا العرض. التشغيل الفعلي يحتاج موافقة طلبات والتأهيل التقني.')}
-          ${lastTalabat && can(role, 'orders_manage') ? `<button type="button" class="link-btn" data-replay-talabat>${tt('Test duplicate guard', 'اختبر حماية التكرار')}</button>` : ''}
+          ${lastTalabat && staffCan(staff, 'orders_manage') ? `<button type="button" class="link-btn" data-replay-talabat>${tt('Test duplicate guard', 'اختبر حماية التكرار')}</button>` : ''}
         </p>
       </section>
+      ${talabatPanel(getTalabat(), staff)}
       <section class="card card--flush">
         <div class="table-wrap">
           <table class="table table--orders table--roomy">
@@ -230,7 +274,24 @@ export function renderAdminOrders(root, { query = {} } = {}) {
     searchTimer = setTimeout(paint, 130);
   });
 
+  const paintTalabat = () => {
+    const panel = root.querySelector('[data-talabat-panel]');
+    if (panel) panel.outerHTML = talabatPanel(getTalabat(), staff);
+  };
+
   const rootClick = (event) => {
+    if (event.target.closest('[data-sync-talabat-menu]')) {
+      const result = syncTalabatMenu();
+      toast(result.message, { type: result.ok ? 'success' : 'error', title: tt('Talabat menu sync', 'مزامنة منيو طلبات') });
+      if (result.ok) paintTalabat();
+      return;
+    }
+    if (event.target.closest('[data-sync-talabat-closure]')) {
+      const result = syncTalabatClosure();
+      toast(result.message, { type: result.ok ? 'success' : 'error', title: tt('Talabat status sync', 'مزامنة حالة طلبات') });
+      if (result.ok) paintTalabat();
+      return;
+    }
     if (event.target.closest('[data-replay-talabat]')) {
       const order = getOrders().find((o) => o.source === 'talabat');
       if (!order) return;
@@ -272,9 +333,10 @@ export function renderAdminOrders(root, { query = {} } = {}) {
 
   const unsubscribe = subscribe((meta) => {
     if (!meta) return;
-    if (['order.created', 'order.status', 'order.cancelled', 'order.paid', 'order.refunded', 'order.payment_failed', 'order.cancel_requested', 'order.customer_updated', 'sync', 'demo.reset'].includes(meta.type)) {
+    if (['order.created', 'order.status', 'order.cancelled', 'order.paid', 'order.refunded', 'order.payment_failed', 'order.cancel_requested', 'order.customer_updated', 'talabat.synced', 'sync', 'demo.reset'].includes(meta.type)) {
       paint();
       refreshChips();
+      if (meta.type === 'talabat.synced' || meta.type === 'sync') paintTalabat();
     }
   });
 
@@ -316,12 +378,13 @@ function timeline(order) {
   `;
 }
 
-function drawerBody(order, role) {
+function drawerBody(order, staff) {
   const action = nextAction(order);
-  const canManage = can(role, 'orders_manage');
-  const canCancel = can(role, 'cancel');
-  const canRefund = can(role, 'refunds');
-  const canPay = can(role, 'payments');
+  const canManage = staffCan(staff, 'orders_manage');
+  const canCancel = staffCan(staff, 'cancel');
+  const canRefund = staffCan(staff, 'refunds');
+  const canPay = staffCan(staff, 'payments');
+  const canSyncTalabat = staffCan(staff, 'orders_manage') || staffCan(staff, 'settings_view');
   const status = STATUS[order.status];
   const shift = getState().shifts.find((s) => s.id === order.shiftId);
   const shiftStaff = shift ? getState().staff.find((s) => s.id === shift.staffId) : null;
@@ -389,7 +452,7 @@ function drawerBody(order, role) {
             <div><span>${tt('Subtotal', 'المجموع الفرعي')}</span><span>${money(order.subtotal)}</span></div>
             ${order.discount ? `<div class="is-discount"><span>${tt('Discount', 'الخصم')} · ${esc(isArabic() && order.discount.codeAr ? order.discount.codeAr : order.discount.code)}</span><span>−${money(order.discount.amount)}</span></div>` : ''}
             ${order.deliveryFee ? `<div><span>${tt('Delivery', 'التوصيل')}</span><span>${money(order.deliveryFee)}</span></div>` : ''}
-            ${order.tax ? `<div><span>${tt('Tax', 'الضريبة')}</span><span>${money(order.tax)}</span></div>` : ''}
+            ${order.tax ? `<div><span>${taxLabel()}</span><span>${money(order.tax)}</span></div>` : ''}
             <div class="detail-totals__grand"><span>${tt('Total', 'الإجمالي')}</span><span>${money(order.total)}</span></div>
           </div>
           <p class="detail-price-lock">${icon('lock', 12)} ${tt('Prices and options are locked at order time.', 'الأسعار والخيارات مثبتة وقت الطلب.')}</p>
@@ -436,17 +499,36 @@ function drawerBody(order, role) {
             </div>
             ${order.payment.terminalRef ? `<p class="detail-payment__note">${tt('Terminal reference', 'مرجع الماكينة')}: ${esc(order.payment.terminalRef)}</p>` : ''}
             ${shift ? `<p class="detail-payment__note">${tt('Shift reference', 'مرجع الوردية')}: ${esc(shiftReference(order))} · ${esc(shiftName)}</p>` : ''}
-            ${order.payment.settlement ? `<p class="detail-payment__note">${tt('Talabat settlement', 'تسوية طلبات')}: ${esc(order.payment.settlement.reference || order.sourceRef)} · ${esc(order.payment.settlement.status === 'settled' ? tt('Settled', 'تمت التسوية') : tt('Pending', 'معلقة'))}</p>` : ''}
+            ${order.payment.settlement ? `<p class="detail-payment__note">${tt('Talabat settlement', 'تسوية طلبات')}: ${esc(order.payment.settlement.reference || order.sourceRef)} · ${esc(order.payment.settlement.status === 'settled' ? tt('Settled', 'تمت التسوية') : order.payment.settlement.status === 'cancelled' ? tt('Cancelled', 'ملغاة') : tt('Pending', 'معلقة'))}</p>` : ''}
             ${order.payment.status === 'failed' ? `<p class="detail-payment__note">${tt('Failed payment. The customer can retry from the order page without creating a duplicate.', 'فشل الدفع. يمكن للعميل إعادة المحاولة من صفحة الطلب بدون إنشاء طلب مكرر.')}</p>` : ''}
-            ${order.payment.status === 'refunded' ? `<p class="detail-payment__note">${tt('Refunded', 'تم الاسترداد')} ${esc(timeAgo(order.payment.refundedAt))}${order.payment.refundNote ? ` — ${esc(order.payment.refundNote)}` : ''}</p>` : ''}
+            ${order.payment.status === 'refunded' ? `<p class="detail-payment__note">${tt('Refunded', 'تم الاسترداد')} ${esc(timeAgo(order.payment.refundedAt))}${order.payment.refundNote ? ` — ${esc(order.payment.refundNote)}` : ''}${order.payment.refundChannel ? ` · ${esc(order.payment.refundChannel === 'paymob' ? tt('Paymob (demo)', 'Paymob (تجريبي)') : tt('Manual record', 'تسجيل يدوي'))}` : ''}${order.payment.refundReference ? ` · ${esc(order.payment.refundReference)}` : ''}</p>` : ''}
+            ${order.payment.status === 'cancelled' ? `<p class="detail-payment__note">${tt('Payment cancelled. The order can still be paid another way.', 'تم إلغاء الدفع. يمكن دفع الطلب بطريقة أخرى.')}</p>` : ''}
           </div>
           <div class="detail-payment__actions">
             ${order.payment.status === 'pending' && canPay ? `<button type="button" class="btn btn--ghost btn--sm" data-mark-paid>${icon('check', 14)} ${tt('Mark paid', 'تأكيد الدفع')}</button>` : ''}
-            ${order.payment.status === 'paid' && canRefund ? `<button type="button" class="btn btn--ghost btn--sm" data-refund-order>${icon('refresh', 14)} ${tt('Record refund', 'تسجيل استرداد')}</button>` : ''}
+            ${order.payment.status === 'pending' && order.payment.method === 'online' && canPay ? `<button type="button" class="btn btn--ghost btn--sm" data-cancel-payment>${icon('x', 14)} ${tt('Cancel payment', 'إلغاء الدفع')}</button>` : ''}
+            ${order.payment.status === 'paid' && canRefund && order.source !== 'talabat' ? `<button type="button" class="btn btn--ghost btn--sm" data-refund-order>${icon('refresh', 14)} ${tt('Record refund', 'تسجيل استرداد')}</button>` : ''}
           </div>
         </div>
       </section>
 
+      ${order.source === 'talabat' ? `
+        <section class="detail-block detail-block--talabat">
+          <h4>${icon('bike', 15)} ${tt('Talabat sync & settlement', 'مزامنة وتسوية طلبات')}</h4>
+          <div class="talabat-detail">
+            <div>
+              <p><strong>${tt('Talabat reference', 'مرجع طلبات')}:</strong> ${esc(order.sourceRef || '—')}</p>
+              <p><strong>${tt('Last status sent', 'آخر حالة مُرسلة')}:</strong> ${order.talabatSync?.length ? `${esc(labelOf(STATUS[order.talabatSync[0].status], order.talabatSync[0].status))} · ${esc(fmtDateTime(order.talabatSync[0].at))}` : tt('Not sent yet', 'لم تُرسل بعد')}</p>
+              <p><strong>${tt('Settlement', 'التسوية')}:</strong> ${esc(order.payment.settlement?.status === 'settled' ? tt('Settled', 'تمت التسوية') : order.payment.settlement?.status === 'cancelled' ? tt('Cancelled', 'ملغاة') : tt('Pending', 'معلقة'))} ${order.payment.settlement?.settledAt ? `· ${esc(fmtDateTime(order.payment.settlement.settledAt))}` : ''}</p>
+            </div>
+            <div class="talabat-detail__actions">
+              ${canSyncTalabat ? `<button type="button" class="btn btn--ghost btn--sm" data-push-talabat>${icon('send', 14)} ${tt('Send status update', 'إرسال تحديث الحالة')}</button>` : ''}
+              ${canPay && order.payment.settlement?.status === 'pending' ? `<button type="button" class="btn btn--ghost btn--sm" data-settle-talabat>${icon('check', 14)} ${tt('Record settlement', 'تسجيل التسوية')}</button>` : ''}
+            </div>
+          </div>
+          <p class="table-note">${icon('info', 13)} ${tt('Status push and settlement are simulated. Talabat handles its customer receipt, marketplace refunds and settlement; the restaurant keeps the internal copy.', 'إرسال الحالة والتسوية محاكاة. طلبات مسؤولة عن إيصال عميلها واستردادات السوق والتسوية؛ ويحتفظ المطعم بالنسخة الداخلية.')}</p>
+        </section>
+      ` : ''}
       ${order.cancelReason ? `
         <div class="cancel-banner">${icon('alert', 16)} <span><strong>${order.rejected ? tt('Rejected', 'مرفوض') : tt('Cancelled', 'ملغي')}:</strong> ${esc(isArabic() ? order.cancelReasonAr || order.cancelReason : order.cancelReason)}</span></div>
       ` : ''}
@@ -456,7 +538,6 @@ function drawerBody(order, role) {
 
 export function openOrderDrawer(orderId) {
   const staff = currentStaff();
-  const role = staff?.role || 'owner';
   const initial = getOrder(orderId);
   if (!initial) {
     toast(tt('Order not found.', 'الطلب غير موجود.'), { type: 'error' });
@@ -468,7 +549,7 @@ export function openOrderDrawer(orderId) {
     title: tt(`Order ${initial.number}`, `الطلب ${initial.number}`),
     iconName: 'clipboard',
     width: 'lg',
-    body: drawerBody(initial, role),
+    body: drawerBody(initial, staff),
     onMount(overlay, close) {
       const body = overlay.querySelector('.panel__body');
       const repaint = () => {
@@ -480,12 +561,12 @@ export function openOrderDrawer(orderId) {
           }
           return;
         }
-        body.innerHTML = drawerBody(fresh, role);
+        body.innerHTML = drawerBody(fresh, staff);
         overlay.querySelector('.panel__head h2').textContent = tt(`Order ${fresh.number}`, `الطلب ${fresh.number}`);
       };
       unsub = subscribe((meta) => {
         if (!meta) return;
-        if (['sync', 'order.status', 'order.cancelled', 'order.paid', 'order.refunded', 'order.payment_failed', 'order.cancel_requested', 'order.customer_updated', 'demo.reset'].includes(meta.type)) repaint();
+        if (['sync', 'order.status', 'order.cancelled', 'order.paid', 'order.refunded', 'order.payment_failed', 'order.cancel_requested', 'order.customer_updated', 'talabat.synced', 'demo.reset'].includes(meta.type)) repaint();
       });
       body.addEventListener('click', (event) => {
         const print = event.target.closest('[data-print-order], [data-print-options]');
@@ -516,6 +597,20 @@ export function openOrderDrawer(orderId) {
           const result = setOrderStatus(orderId, nextBtn.dataset.nextStatus);
           if (!result.ok) toast(result.message, { type: 'error' });
           else toast(`${order.number}: ${labelOf(STATUS[nextBtn.dataset.nextStatus], nextBtn.dataset.nextStatus)}`, { type: 'success' });
+          return;
+        }
+        if (event.target.closest('[data-push-talabat]')) {
+          const result = pushTalabatStatus(orderId);
+          toast(result.message, { type: result.ok ? 'success' : 'error' });
+          return;
+        }
+        if (event.target.closest('[data-settle-talabat]')) {
+          const result = markTalabatSettled(orderId);
+          toast(result.message || tt('Talabat settlement recorded.', 'تم تسجيل تسوية طلبات.'), { type: result.ok ? 'success' : 'error' });
+          return;
+        }
+        if (event.target.closest('[data-cancel-payment]')) {
+          openCancelPaymentModal(orderId);
           return;
         }
         if (event.target.closest('[data-cancel-order]')) {
@@ -733,6 +828,22 @@ export function openPaidModal(orderId) {
   });
 }
 
+export function openCancelPaymentModal(orderId) {
+  const order = getOrder(orderId);
+  if (!order) return;
+  confirmDialog({
+    title: tt(`Cancel the online payment for ${order.number}?`, `إلغاء الدفع الأونلاين لـ ${order.number}؟`),
+    message: tt('The payment will be recorded as cancelled. The order stays open so the customer can retry or pay another way.', 'سيُسجل الدفع كملغي. يبقى الطلب مفتوحًا حتى يتمكن العميل من إعادة المحاولة أو الدفع بطريقة أخرى.'),
+    confirmLabel: tt('Cancel payment', 'إلغاء الدفع'),
+    danger: true,
+  }).then((ok) => {
+    if (!ok) return;
+    const result = setPaymentStatus(orderId, 'cancelled', { note: tt('Online payment cancelled by staff', 'ألغي الدفع الأونلاين بواسطة الموظف') });
+    if (!result.ok) toast(result.message, { type: 'error' });
+    else toast(tt(`${order.number} payment cancelled.`, `تم إلغاء دفع ${order.number}.`), { type: 'info' });
+  });
+}
+
 export function openRefundModal(orderId) {
   const order = getOrder(orderId);
   if (!order) return;
@@ -743,6 +854,16 @@ export function openRefundModal(orderId) {
     iconName: 'refresh',
     body: `
       <form class="stack-form" data-refund-form>
+        ${order.payment.method === 'online' ? `
+          <label class="field">
+            <span>${tt('Refund route', 'مسار الاسترداد')}</span>
+            <select class="input" name="channel">
+              <option value="paymob">${tt('Refund through Paymob (demo)', 'استرداد عبر Paymob (تجريبي)')}</option>
+              <option value="manual">${tt('Record as refunded only', 'تسجيل الاسترداد فقط')}</option>
+            </select>
+            <small>${tt('Paymob refunds depend on the restaurant account and provider support.', 'استرداد Paymob يعتمد على حساب المطعم ودعم المزود.')}</small>
+          </label>
+        ` : `<input type="hidden" name="channel" value="manual">`}
         <label class="field">
           <span>${tt('Refund note', 'ملاحظة الاسترداد')}</span>
           <textarea class="input" name="note" rows="3" maxlength="240" placeholder="${tt('e.g. customer complaint, duplicate payment', 'مثال: شكوى عميل، دفع مكرر')}"></textarea>
@@ -757,8 +878,9 @@ export function openRefundModal(orderId) {
       overlay.querySelector('[data-close]').addEventListener('click', closeModal);
       overlay.querySelector('[data-refund-form]').addEventListener('submit', (event) => {
         event.preventDefault();
-        const note = String(new FormData(event.target).get('note') || '');
-        const result = refundOrder(orderId, note);
+        const data = new FormData(event.target);
+        const note = String(data.get('note') || '');
+        const result = refundOrder(orderId, note, { channel: String(data.get('channel') || 'manual') });
         if (!result.ok) toast(result.message, { type: 'error' });
         else toast(tt(`${order.number} marked refunded.`, `تم تسجيل استرداد ${order.number}.`), { type: 'success' });
         closeModal();

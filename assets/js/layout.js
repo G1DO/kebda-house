@@ -2,7 +2,7 @@ import { icon, logoMark } from './icons.js';
 import { getRestaurant, getOrders, currentStaff } from './store.js';
 import { cartCount } from './cart.js';
 import { esc, fmtFullDate, initials } from './utils.js';
-import { ROLE_META, can } from './data.js';
+import { ROLE_META, staffCan } from './data.js';
 import {
   labelOf, pickText, tt, langToggleHtml,
 } from './i18n.js';
@@ -159,7 +159,7 @@ export function adminShell({ active = 'dashboard', title = '', subtitle = '', ac
   const open = restaurant.isOpen && !restaurant.temporaryClosed;
 
   const nav = ADMIN_NAV.map((group) => {
-    const items = group.items.filter((item) => can(role, item.cap));
+    const items = group.items.filter((item) => staffCan(staff, item.cap));
     if (!items.length) return '';
     return `
       <div class="side-nav__group">

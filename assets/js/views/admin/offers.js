@@ -1,7 +1,7 @@
 import { adminShell } from '../../layout.js';
 import { icon } from '../../icons.js';
 import { getCoupons, saveCoupon, toggleCoupon, currentStaff, subscribe } from '../../store.js';
-import { can } from '../../data.js';
+import { staffCan } from '../../data.js';
 import { esc, money, fmtDate } from '../../utils.js';
 import { openModal, toast } from '../../ui.js';
 import { tt, pickText } from '../../i18n.js';
@@ -9,7 +9,7 @@ import { tt, pickText } from '../../i18n.js';
 export function renderAdminOffers(root) {
   const me = currentStaff();
   const role = me?.role || 'owner';
-  const canManage = can(role, 'menu_edit');
+  const canManage = staffCan(me, 'menu_edit');
 
   root.innerHTML = adminShell({
     active: 'offers',

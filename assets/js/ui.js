@@ -248,6 +248,12 @@ export function paymentLabel(method) {
   return labelOf(PAYMENT_METHODS[method], method);
 }
 
+export function taxLabel() {
+  return getRestaurant().taxMode === 'inclusive'
+    ? tt('Tax (included)', 'الضريبة (شاملة)')
+    : tt('Tax', 'الضريبة');
+}
+
 export function emptyState({ iconName = 'info', title = tt('Nothing here yet', 'لا يوجد شيء بعد'), text = '', action = '' } = {}) {
   return `
     <div class="empty">
@@ -272,6 +278,8 @@ export function shiftReference(order) {
 
 function receiptCopy(order, kind) {
   const restaurant = getRestaurant();
+  const receipt = restaurant.receipt || {};
+  const inclusiveTax = restaurant.taxMode === 'inclusive';
   const shift = getState().shifts.find((s) => s.id === order.shiftId);
   const isCustomer = kind === 'customer';
   const isInternal = kind === 'internal';
@@ -280,6 +288,12 @@ function receiptCopy(order, kind) {
     : isInternal
       ? tt('INTERNAL ORDER COPY', 'نسخة داخلية للطلب')
       : tt('RESTAURANT COPY', 'نسخة المطعم');
+  const copyFooter = isCustomer
+    ? (receipt.customerFooter || restaurant.receiptFooter)
+    : (receipt.restaurantFooter || restaurant.receiptFooter);
+  const copyFooterAr = isCustomer
+    ? (receipt.customerFooterAr || restaurant.receiptFooterAr)
+    : (receipt.restaurantFooterAr || restaurant.receiptFooterAr);
   const rows = order.items.map((item) => `
     <tr>
       <td class="qty">${item.qty}×</td>
@@ -295,7 +309,7 @@ function receiptCopy(order, kind) {
     ? `<div class="meta"><div>${order.source === 'talabat' ? 'Talabat' : tt('Reference', 'المرجع')}</div><div>${esc(order.sourceRef)}</div></div>`
     : '';
   const settlement = order.payment.settlement
-    ? `<div class="meta"><div>${tt('Settlement', 'التسوية')}</div><div>${esc(tt('Talabat', 'طلبات'))} · ${esc(order.payment.settlement.status === 'settled' ? tt('Settled', 'تمت التسوية') : tt('Pending', 'معلقة'))}</div></div>`
+    ? `<div class="meta"><div>${tt('Settlement', 'التسوية')}</div><div>${esc(tt('Talabat', 'طلبات'))} · ${esc(order.payment.settlement.status === 'settled' ? tt('Settled', 'تمت التسوية') : order.payment.settlement.status === 'cancelled' ? tt('Cancelled', 'ملغاة') : tt('Pending', 'معلقة'))}</div></div>`
     : '';
   return `
     <section class="copy">
@@ -323,13 +337,16 @@ function receiptCopy(order, kind) {
         <div><span>${tt('Subtotal', 'المجموع الفرعي')}</span><span>${money(order.subtotal)}</span></div>
         ${order.discount ? `<div><span>${tt('Discount', 'الخصم')} (${esc(isArabic() && order.discount.codeAr ? order.discount.codeAr : order.discount.code)})</span><span>−${money(order.discount.amount)}</span></div>` : ''}
         ${order.deliveryFee ? `<div><span>${tt('Delivery', 'التوصيل')}</span><span>${money(order.deliveryFee)}</span></div>` : ''}
-        ${order.tax ? `<div><span>${tt('Tax', 'الضريبة')}</span><span>${money(order.tax)}</span></div>` : ''}
+        ${order.tax ? `<div><span>${inclusiveTax ? tt('Tax (included)', 'الضريبة (شاملة)') : tt('Tax', 'الضريبة')}</span><span>${money(order.tax)}</span></div>` : ''}
         <div class="grand"><span>${tt('TOTAL', 'الإجمالي')}</span><span>${money(order.total)}</span></div>
       </div>
+      ${order.tax && (restaurant.taxNote || restaurant.taxNoteAr) ? `<div class="note">${esc(pickText(restaurant, 'taxNote'))}</div>` : ''}
       <div class="rule"></div>
       <div class="meta"><div>${tt('Payment', 'الدفع')}</div><div>${esc(paymentLabel(order.payment.method))} · ${esc(labelOf(PAYMENT_STATUS[order.payment.status], order.payment.status))}</div></div>
       ${order.payment.reference ? `<div class="meta"><div>${tt('Payment reference', 'مرجع الدفع')}</div><div>${esc(order.payment.reference)}</div></div>` : ''}
       ${order.payment.terminalRef ? `<div class="meta"><div>${tt('Terminal reference', 'مرجع الماكينة')}</div><div>${esc(order.payment.terminalRef)}</div></div>` : ''}
+      ${order.payment.refundReference ? `<div class="meta"><div>${tt('Refund reference', 'مرجع الاسترداد')}</div><div>${esc(order.payment.refundReference)}</div></div>` : ''}
+      ${order.payment.refundChannel ? `<div class="meta"><div>${tt('Refund channel', 'قناة الاسترداد')}</div><div>${esc(order.payment.refundChannel === 'paymob' ? tt('Paymob (demo)', 'Paymob (تجريبي)') : tt('Recorded manually', 'مسجل يدويًا'))}</div></div>` : ''}
       ${settlement}
       ${isCustomer ? '' : `
         <div class="rule"></div>
@@ -342,7 +359,7 @@ function receiptCopy(order, kind) {
       ${order.customer.notes ? `<div class="address">${tt('Customer note', 'ملاحظة العميل')}: ${esc(customerNoteText(order))}</div>` : ''}
       ${restaurant.taxNumber ? `<div class="meta"><div>${tt('Tax number', 'الرقم الضريبي')}</div><div>${esc(restaurant.taxNumber)}</div></div>` : ''}
       <div class="barcode">*${esc(order.number)}*</div>
-      <div class="thanks">${esc(pickText(restaurant, 'receiptFooter'))}<br>@kebdahouse</div>
+      <div class="thanks">${esc(tt(copyFooter, copyFooterAr))}<br>@kebdahouse</div>
     </section>
   `;
 }
@@ -352,11 +369,14 @@ export function printReceipt(order, options = {}) {
   const kinds = mode === 'both' ? ['customer', 'restaurant'] : [mode];
   const copies = kinds.map((kind) => receiptCopy(order, kind)).join('');
   const rtl = isArabic();
+  const receiptConfig = getRestaurant().receipt || {};
+  const paperMm = receiptConfig.paperWidth === '58' ? 58 : 80;
+  const bodyMm = paperMm === 58 ? 54 : 76;
   const html = `<!doctype html>
   <html lang="${rtl ? 'ar' : 'en'}" dir="${rtl ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><title>${tt('Receipt', 'إيصال')} ${esc(order.number)}</title>
   <style>
     * { box-sizing: border-box; }
-    body { font-family: ${rtl ? "'Cairo', 'Segoe UI', Tahoma, sans-serif" : "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"}; color: #111; width: 76mm; margin: 0 auto; padding: 4mm; font-size: ${rtl ? '11.5px' : '11px'}; line-height: 1.5; }
+    body { font-family: ${rtl ? "'Cairo', 'Segoe UI', Tahoma, sans-serif" : "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"}; color: #111; width: ${bodyMm}mm; margin: 0 auto; padding: 4mm; font-size: ${rtl ? '11.5px' : '11px'}; line-height: 1.5; }
     .copy { page-break-after: always; }
     .copy:last-child { page-break-after: auto; }
     .copy-label { text-align: center; font-weight: 800; font-size: 10px; letter-spacing: 1.5px; border: 1px solid #222; padding: 3px 0; margin-bottom: 8px; }
@@ -380,7 +400,7 @@ export function printReceipt(order, options = {}) {
     .note { margin-top: 7px; font-size: 9.5px; color: #444; border-top: 1px dotted #999; padding-top: 5px; }
     .thanks { text-align: center; margin-top: 10px; font-size: 10px; }
     .barcode { text-align: center; letter-spacing: 2px; font-size: 12px; margin-top: 6px; direction: ltr; }
-    @page { size: 80mm auto; margin: 0; }
+    @page { size: ${paperMm}mm auto; margin: 0; }
   </style></head>
   <body>${copies}</body></html>`;
   printHtml(html);
@@ -398,6 +418,7 @@ export function openReceiptOptions(order) {
     size: 'sm',
     iconName: 'printer',
     body: `
+      <p class="form-hint">${icon('info', 14)} ${tt('The Paymob terminal slip and any kitchen preparation ticket are separate documents, not part of these two copies.', 'إيصال ماكينة Paymob وتذكرة تحضير المطبخ مستندان منفصلان، وليسا جزءًا من هاتين النسختين.')}</p>
       <div class="receipt-options">
         ${isPos ? `
           <button type="button" class="receipt-option receipt-option--primary" data-print-mode="both">

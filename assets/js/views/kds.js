@@ -2,7 +2,7 @@ import { icon } from '../icons.js';
 import {
   getOrders, getRestaurant, currentStaff, setOrderStatus, subscribe,
 } from '../store.js';
-import { can, ROLE_META, SOURCES, ORDER_TYPES, STATUS } from '../data.js';
+import { staffCan, ROLE_META, SOURCES, ORDER_TYPES, STATUS } from '../data.js';
 import {
   esc, money, fmtTime, fmtWaiting, minutesSince, isToday,
 } from '../utils.js';
@@ -55,7 +55,7 @@ export function renderKds(root) {
           </button>
           ${langToggleHtml()}
           <a href="#/demo" class="kds-pill" title="${tt('Switch demo role', 'تغيير دور العرض')}">${icon('users', 15)} ${tt('Switch', 'تبديل')}</a>
-          ${can(role, 'dashboard') ? `<a href="#/admin" class="kds-pill">${icon('grid', 15)} ${tt('Admin', 'الإدارة')}</a>` : ''}
+          ${staffCan(me, 'dashboard') ? `<a href="#/admin" class="kds-pill">${icon('grid', 15)} ${tt('Admin', 'الإدارة')}</a>` : ''}
           <button type="button" class="kds-pill" data-fullscreen>${icon('monitor', 15)} <span>${tt('Full screen', 'شاشة كاملة')}</span></button>
           <button type="button" class="icon-btn kds-logout" data-logout aria-label="${tt('Sign out', 'تسجيل الخروج')}">${icon('logout', 18)}</button>
         </div>

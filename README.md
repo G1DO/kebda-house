@@ -20,16 +20,16 @@ The **language switch** is in the customer header, login screen, admin top bar, 
 | --- | --- |
 | **Customer website** | Browse the menu, customise sizes/extras, add notes, cart, guest checkout, delivery or pickup, preferred time, website-only offers and coupons, order confirmation and live tracking. Includes contact, map, WhatsApp and Arabic/English. |
 | **Admin dashboard** | Today's sales, live order board across website/POS/Talabat, recent orders, top sellers and cashier shift status. |
-| **Orders** | One queue for website, POS and Talabat orders; filters by status/source/type/date; search; full order details; requested/confirmed preferred time; status flow; rejection and cancellation reasons; payments and refunds; internal copies. Includes a simulated Talabat import with duplicate protection. |
+| **Orders** | One queue for website, POS and Talabat orders; filters by status/source/type/date; search; full order details; requested/confirmed preferred time; status flow; rejection and cancellation reasons; payments and refunds; internal copies. Includes a simulated Talabat import with duplicate protection, menu/option mapping, sold-out and closure sync, status push and separate settlement. |
 | **Menu manager** | Add/edit/archive/restore products and categories, configure sizes/extras in English and Arabic, update prices/photos/availability, hide/reorder categories and control featured items. Changes appear instantly on the website and POS. |
-| **POS** | Touch-friendly product grid, sizes/extras, dine-in/takeaway/delivery, customer details, staff-only discounts, cash and Paymob terminal approval with reference, two receipt copies and recent POS orders with authorised cancellation/refund actions. |
+| **POS** | Touch-friendly product grid, sizes/extras, dine-in/takeaway/delivery, customer details, staff-only discounts, cash and Paymob terminal approval with reference, two receipt copies (auto-print optional), printer/paper settings and recent POS orders with authorised cancellation/refund actions. |
 | **Kitchen Display** | Live website/POS/Talabat tickets, waiting timers, delayed-order highlighting, sound alerts, accept/start preparing/mark ready/hand off, and Talabat references. |
-| **Payments** | Cash, simulated Paymob online success/failure/pending/refund, retry a failed payment on the same order, and in-store terminal approval/decline. No card data is stored. |
+| **Payments** | Cash, simulated Paymob online success/failure/pending/cancelled/refund, retry a failed payment on the same order, refunds recorded manually or through Paymob (demo), and in-store terminal approval/decline. No card data is stored. |
 | **Shifts & cash** | Open a shift with a float, record cash in/out and expenses, close the shift with a counted drawer, variance review and full shift history. Card and online sales are tracked separately from the drawer. |
-| **Reports** | Sales and order counts by day/date range, source (website/POS/Talabat), order type and payment method; best sellers; statuses; cancellations with reasons; discount usage; Talabat settlement; shift reconciliation; CSV export. |
-| **Staff & permissions** | Phone + password login, Owner / Manager / Cashier / Kitchen roles, capability restrictions, shift ownership and an audit log. |
+| **Reports** | Sales and order counts by day/date range, source (website/POS/Talabat), order type and payment method; best sellers; statuses; cancellations with reasons; discount usage; tax figures in CSV; Talabat settlement; shift reconciliation; CSV export. |
+| **Staff & permissions** | Phone + password login, Owner / Manager / Cashier / Kitchen roles, role-default capabilities plus individual grant/deny overrides per person, self-permission lock, owner-account protection and an audit log. |
 | **Offers & coupons** | A separate owner/manager offers page for website-only percentage or fixed coupons, with minimum order, expiry, Arabic/English titles and visibility control. They never apply at POS. |
-| **Settings** | Restaurant profile in English and Arabic, website copy, opening hours and temporary closure, delivery areas or flat fee, prep/ETA times, minimum order, free-delivery threshold, tax/tax number, receipt footer, notification preferences, JSON backup, error records and demo reset. |
+| **Settings** | Restaurant profile in English and Arabic, website copy, opening hours and temporary closure, delivery areas or flat fee, prep/ETA times, minimum order, free-delivery threshold, tax display (included/added), tax number/note, receipt printer model/connection, 58/80 mm paper, auto-print both copies, separate customer/restaurant footers, provider status, notification preferences, JSON backup, error records and demo reset. |
 | **Arabic & English** | One-click language switch anywhere in the app, full RTL layout, Arabic typography, Arabic menu/categories/options, Arabic receipts and messages. |
 
 The screenshots below are from the actual prototype (English version). Use the language switch in the app to see the Arabic/RTL version.
@@ -78,7 +78,7 @@ The login screen has one-click demo buttons. The underlying credentials are:
 | Cashier | Karim Adel | `0122 333 4455` | `cashier123` | POS |
 | Kitchen | Hany Mostafa | `0155 444 5566` | `kitchen123` | Kitchen display |
 
-The customer website needs **no account**. Staff sign in from the **Staff** link in the site header or footer.
+The customer website needs **no account**. Staff sign in from the **Staff** link in the site header or footer. Mona (Manager) is seeded with `staff_manage` as an individual permission override, so she can demonstrate per-person staff access; remove it in **Staff & roles → Edit** to show a view-only manager.
 
 **Try these coupons at checkout:** `WELCOME10` (10% off, min EGP 100) and `KEBDALOVE` (EGP 25 off, min EGP 150).
 
@@ -148,9 +148,11 @@ docs/REQUIREMENTS-COVERAGE.md  scope-to-demo coverage map
 
 The prototype covers the modules in the agreed [Restaurant Management System — Features & Scope](https://app.notion.com/p/Restaurant-Management-System-Features-Scope-4330a821b3cc81019a3dca80722d628c) document: customer website and guest checkout, shared menu and order records, order lifecycle, POS, kitchen display, payments/refunds, website-only offers, delivery settings, customer records, staff permissions, shifts/cash reconciliation, reports, settings, notifications, error records and audit history. It is fully bilingual in English and Arabic with an RTL layout.
 
-**Talabat** is simulated in this front-end prototype: the orders screen can import a sample marketplace order, shows the Talabat reference, applies duplicate protection and keeps settlement separate from cash and Paymob. A production connection requires Talabat partner approval and technical onboarding. **Paymob online** and the **in-store terminal** are also simulated; no real money moves and no card data is stored.
+**Talabat** is simulated in this front-end prototype: the orders screen can import a sample marketplace order, shows the Talabat reference, applies duplicate protection, exposes menu/option mapping, sold-out and closure sync, status push and keeps settlement separate from cash and Paymob. A production connection requires Talabat partner approval and technical onboarding. **Paymob online** and the **in-store terminal** are also simulated; no real money moves and no card data is stored.
 
-Deliberately **not included** (per the agreed scope): inventory/recipes/stock deduction, purchasing, waste, full accounting/payroll/tax filing, multiple branches, driver app/GPS, customer mobile app, loyalty automation, QR table ordering, multiple kitchen stations and offline POS.
+The production target in the scope is one modular monolith: **Next.js/React/TypeScript** front end, **NestJS REST API**, **PostgreSQL + Prisma**, Tailwind/shadcn UI, **Server-Sent Events** for live kitchen/dashboard updates, Better Stack monitoring, Docker/GitHub Actions deployment and S3-compatible menu images. This prototype deliberately uses static files and browser storage so the client can click through every screen without setup.
+
+Deliberately **not included** (per the agreed scope): inventory/recipes/stock deduction, purchasing, waste, full accounting/payroll/tax filing, multiple branches, driver app/GPS, customer mobile app, loyalty automation, QR table ordering, extra kitchen stations, offline POS, split payments, kitchen-ticket printing, automatic WhatsApp/SMS, direct Paymob terminal connection if unsupported, importing old data, extra languages/custom reports, content/translation work, or government e-invoicing.
 
 ### Prototype limitations to plan for production
 
@@ -166,9 +168,9 @@ Deliberately **not included** (per the agreed scope): inventory/recipes/stock de
 
 ## Verification
 
-The prototype went through two independent review passes: a product audit against the agreed scope and a technical QA review of state, payments, routing, and accessibility. The critical findings were fixed before launch, including paid-only revenue reporting, cash-on-delivery settlement and shift linkage, coupon caps, the kitchen acceptance step, POS delivery minimums and shift ownership, cart price refresh, editable customer/delivery details, stacked-dialog handling, and keyboard access to admin tables.
+The prototype went through two independent review passes: a product audit against the agreed scope and a technical QA review of state, payments, routing, and accessibility. The critical findings were fixed before launch, including paid-only revenue reporting, cash-on-delivery settlement and shift linkage, coupon caps, the kitchen acceptance step, POS delivery minimums and shift ownership, cart price refresh, editable customer/delivery details, stacked-dialog handling, and keyboard access to admin tables. A second scope reread added per-person permission overrides, tax display and receipt printer settings, Talabat menu/availability/closure/status sync, and Paymob refund/cancelled-payment detail.
 
-The final build was exercised in Chromium at desktop (1600×1000) and mobile (390×844) sizes across the customer, admin, POS, kitchen and reports routes in both English and Arabic with no console errors. The bilingual run covers RTL layout, Arabic menu data, Arabic receipts, online-payment failure/retry, terminal decline/approval, two-copy receipts, Talabat import/duplicate guard, category archive/restore, flat delivery fees and error records. See [the demo script](docs/DEMO-SCRIPT.md) for a guided walkthrough and [the requirements coverage map](docs/REQUIREMENTS-COVERAGE.md) for the scope-to-demo mapping.
+The final build was exercised in Chromium at desktop (1600×1000) and mobile (390×844) sizes across the customer, admin, POS, kitchen and reports routes in both English and Arabic with no console errors. The bilingual run covers RTL layout, Arabic menu data, Arabic receipts, online-payment failure/retry, terminal decline/approval, two-copy receipts with tax and paper-width settings, Talabat import/duplicate guard plus menu/closure/status sync, individual permission grant/deny and self-lock, category archive/restore, flat delivery fees and error records. See [the demo script](docs/DEMO-SCRIPT.md) for a guided walkthrough and [the requirements coverage map](docs/REQUIREMENTS-COVERAGE.md) for the scope-to-demo mapping.
 
 ## Credits
 

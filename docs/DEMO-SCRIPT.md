@@ -14,8 +14,8 @@ Use this when presenting the prototype to the restaurant owner. The **Demo roles
 On **`/#/demo`**, point out:
 
 - the five user types and “Enter as…” buttons;
-- the **Requirement coverage** cards (customer website, menu, orders, POS/receipts, kitchen, payments/Talabat, staff/shifts, reports/settings, Arabic/English);
-- the permission matrix and the four-minute walkthrough.
+- the **Requirement coverage** cards (customer website, menu, orders, POS/receipts, kitchen, payments/Talabat, staff/shifts, reports/settings, launch checks, Arabic/English);
+- the role-default permission matrix, the note about individual overrides, the scope boundaries and the four-minute walkthrough.
 
 This answers “does it cover every requirement?” before you click anything.
 
@@ -48,10 +48,11 @@ This answers “does it cover every requirement?” before you click anything.
 
 ## 3. Talabat (30 seconds)
 
-1. In **Orders**, click **Simulate Talabat order**. Point out the Talabat source, `TB-…` reference and pending settlement.
-2. Open it; the order drawer shows Talabat settlement separately from cash/Paymob.
-3. Click **Test duplicate guard**; the second import is blocked. Point out the approval caveat in the toolbar note.
-4. The Talabat ticket also appears on the kitchen screen with its reference.
+1. In **Orders**, show the **Talabat integration** panel: approved (demo), menu mapping, option groups, sold-out sync, closure sync and separate settlement. Click **Push menu availability** and **Push open/closed status**.
+2. Click **Simulate Talabat order**. Point out the Talabat source, `TB-…` reference and pending settlement.
+3. Open it; the order drawer shows Talabat settlement separately from cash/Paymob, plus **Send status update** and **Record settlement**.
+4. Click **Test duplicate guard**; the second import is blocked. Point out the approval caveat in the toolbar note and panel.
+5. The Talabat ticket also appears on the kitchen screen with its reference.
 
 ## 4. POS, terminal and two receipts (60 seconds)
 
@@ -60,11 +61,12 @@ This answers “does it cover every requirement?” before you click anything.
    - click **Terminal declined** — no sale/payment is recorded;
    - charge again, click **Terminal approved** — sale is paid and linked to the open shift.
 3. On the sale-complete modal click **Print both receipts**:
-   - customer receipt = items, extras, totals, payment method/status;
-   - restaurant copy = same numbers + customer details + cashier + shift reference + terminal reference;
-   - both come from the same order and totals match.
+   - customer receipt = items, extras, totals, tax (included), payment method/status, customer footer;
+   - restaurant copy = same numbers + customer details + cashier + shift reference + terminal/payment reference + restaurant footer;
+   - both come from the same order and totals match; the terminal slip/kitchen ticket are explicitly separate.
 4. From **Recent**, show a reprint of either copy; it does not create another sale.
-5. As a cashier, the order drawer shows **Request cancellation**; as owner/manager, **Cancel** and **Record refund** are available.
+5. As a cashier, the order drawer shows **Request cancellation**; as owner/manager, **Cancel**, **Record refund** (choose Paymob demo or record-only for online) and **Cancel payment** for a pending online payment.
+6. Open **Settings → Receipts & printing**: printer model/connection, 58/80 mm paper, auto-print both copies, and separate customer/restaurant footers. Toggle auto-print on and make one more sale to show both copies print without a click.
 
 ## 5. Shifts, reports and setup (60 seconds)
 
@@ -77,7 +79,8 @@ This answers “does it cover every requirement?” before you click anything.
    - **Export CSV**.
 3. **Menu**: toggle a product unavailable and show it as sold out on the website/POS; archive/restore a category and show it disappear/return everywhere.
 4. **Offers & coupons**: show that offers are website-only and never appear at POS; edit an offer with Arabic/English titles.
-5. **Settings**: restaurant profile in English/Arabic, temporary closure, flat or area delivery fee, prep/ETA times, tax number, receipt footer, notification preferences, JSON backup, error records, reset demo.
+5. **Settings**: restaurant profile in English/Arabic, temporary closure, flat or area delivery fee, prep/ETA times, tax display (14% VAT included), tax number/note, receipt printer model/connection/paper/auto-print, customer and restaurant footers, notification preferences, provider status, JSON backup, error records, reset demo.
+6. **Staff & roles**: open a staff account and show **Individual permissions** — tick a capability the role does not have and save. Open your own account to show the role and permission checkboxes are locked. Point out the “custom” badge and the audit entry.
 
 ## 6. Arabic and RTL (30 seconds)
 

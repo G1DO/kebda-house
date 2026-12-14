@@ -3,7 +3,7 @@ import { icon } from '../../icons.js';
 import {
   getShifts, getOpenShift, getShift, getShiftSummary, closeShift, addShiftMovement, currentStaff, subscribe, getState,
 } from '../../store.js';
-import { can } from '../../data.js';
+import { staffCan } from '../../data.js';
 import { esc, money, fmtDateTime, fmtTime, timeAgo, fmtDuration } from '../../utils.js';
 import { openModal, toast, emptyState } from '../../ui.js';
 import { openShiftModal } from './common.js';
@@ -28,7 +28,7 @@ function staffName(shift) {
 export function renderAdminShifts(root) {
   const me = currentStaff();
   const role = me?.role || 'owner';
-  const canManage = can(role, 'shifts_manage');
+  const canManage = staffCan(me, 'shifts_manage');
 
   root.innerHTML = adminShell({
     active: 'shifts',

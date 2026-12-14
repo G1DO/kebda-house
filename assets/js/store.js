@@ -4,7 +4,8 @@ import {
   DB_KEY,
   SESSION_KEY,
   STATUS,
-  can,
+  staffCan,
+  CAPABILITIES,
   SOURCES,
 } from './data.js';
 import { normPhone, nowIso, uid, sum } from './utils.js';
@@ -28,7 +29,7 @@ function loadState() {
       return seed;
     }
     const parsed = JSON.parse(raw);
-    return parsed && parsed.version === 3 ? parsed : createSeedState();
+    return parsed && parsed.version === 4 ? parsed : createSeedState();
   } catch {
     return createSeedState();
   }
@@ -68,14 +69,14 @@ function commit(meta) {
 
 function deny(capability, english, arabic) {
   const staff = currentStaff();
-  if (staff && can(staff.role, capability)) return null;
+  if (staff && staffCan(staff, capability)) return null;
   return { ok: false, message: tt(english, arabic) };
 }
 
 function staffFor(capabilities = []) {
   const staff = currentStaff();
   if (!staff) return null;
-  return capabilities.some((cap) => can(staff.role, cap)) ? staff : null;
+  return capabilities.some((cap) => staffCan(staff, cap)) ? staff : null;
 }
 
 if (channel) {
@@ -230,7 +231,7 @@ export function logout() {
 
 export function canCurrent(capability) {
   const staff = currentStaff();
-  return !!staff && can(staff.role, capability);
+  return !!staff && staffCan(staff, capability);
 }
 
 export function getErrors() {
@@ -340,11 +341,14 @@ export function quoteOrder({ items, type, areaName, couponCode, taxRate, manualD
   }
   const taxable = Math.max(0, subtotal - (discount?.amount || 0)) + deliveryFee;
   const rate = Number(taxRate ?? restaurant.taxRate) || 0;
-  const tax = Math.round(taxable * (rate / 100) * 100) / 100;
-  const total = Math.max(0, Math.round((subtotal - (discount?.amount || 0) + deliveryFee + tax) * 100) / 100);
+  const inclusive = restaurant.taxMode === 'inclusive';
+  const tax = inclusive
+    ? Math.round(taxable * (rate / (100 + rate)) * 100) / 100
+    : Math.round(taxable * (rate / 100) * 100) / 100;
+  const total = Math.max(0, Math.round((inclusive ? taxable : taxable + tax) * 100) / 100);
   const minOrder = restaurant.delivery.minOrder;
   const minOrderMet = type !== 'delivery' || subtotal >= minOrder;
-  return { subtotal, discount, deliveryFee, tax, total, minOrder, minOrderMet };
+  return { subtotal, discount, deliveryFee, tax, total, minOrder, minOrderMet, taxMode: restaurant.taxMode || 'exclusive' };
 }
 
 function mergeLatestOrders() {
@@ -527,7 +531,7 @@ const NEXT_STATUS = {
 
 export function setOrderStatus(orderId, status, options = {}) {
   const staff = currentStaff();
-  if (staff && !can(staff.role, 'orders_manage') && !can(staff.role, 'kds')) {
+  if (staff && !staffCan(staff, 'orders_manage') && !staffCan(staff, 'kds')) {
     return { ok: false, message: tt('You do not have permission to update orders.', 'ليس لديك صلاحية تحديث الطلبات.') };
   }
   const order = getOrder(orderId);
@@ -572,7 +576,10 @@ export function cancelOrder(orderId, reason, options = {}) {
     order.rejected = true;
     order.rejectedAt = nowIso();
   }
-  if (order.payment.status === 'paid') {
+  if (order.payment.method === 'talabat') {
+    order.payment.status = 'cancelled';
+    if (order.payment.settlement) order.payment.settlement.status = 'cancelled';
+  } else if (order.payment.status === 'paid') {
     order.payment.status = 'refunded';
     order.payment.refundedAt = nowIso();
     order.payment.refundNote = clean;
@@ -627,7 +634,7 @@ export function markOrderPaid(orderId, method, options = {}) {
 
 export function setPaymentStatus(orderId, status, options = {}) {
   const staff = currentStaff();
-  if (staff && !can(staff.role, 'payments') && !can(staff.role, 'refunds')) {
+  if (staff && !staffCan(staff, 'payments') && !staffCan(staff, 'refunds')) {
     return { ok: false, message: tt('You do not have permission to change payments.', 'ليس لديك صلاحية تعديل المدفوعات.') };
   }
   if (!['pending', 'paid', 'failed', 'cancelled', 'refunded'].includes(status)) {
@@ -642,6 +649,7 @@ export function setPaymentStatus(orderId, status, options = {}) {
     attachCashToOpenShift(order);
   }
   if (status === 'refunded') order.payment.refundedAt = nowIso();
+  if (status === 'cancelled') order.payment.cancelledAt = nowIso();
   if (options.reference) order.payment.reference = options.reference;
   if (options.note) order.payment.note = options.note;
   addAuditEntry('order.payment', `${order.number} payment ${status}${options.reference ? ` — ${options.reference}` : ''}`, `${order.number} حالة الدفع ${status}${options.reference ? ` — ${options.reference}` : ''}`);
@@ -675,7 +683,7 @@ export function completeOnlinePayment(orderId, { success = true, reference = '',
   return { ok: true, order };
 }
 
-export function refundOrder(orderId, note = '') {
+export function refundOrder(orderId, note = '', { channel = 'manual' } = {}) {
   const denied = deny('refunds', 'You do not have permission to record refunds.', 'ليس لديك صلاحية تسجيل المبالغ المستردة.');
   if (denied) return denied;
   const order = getOrder(orderId);
@@ -684,7 +692,15 @@ export function refundOrder(orderId, note = '') {
   order.payment.status = 'refunded';
   order.payment.refundedAt = nowIso();
   order.payment.refundNote = note;
-  addAuditEntry('order.refunded', `${order.number} refunded${note ? ` — ${note}` : ''}`, `${order.number} تم استرداده${note ? ` — ${note}` : ''}`);
+  order.payment.refundChannel = order.payment.method === 'online' && channel === 'paymob' ? 'paymob' : 'manual';
+  order.payment.refundReference = order.payment.refundChannel === 'paymob'
+    ? `RF-${order.number.replace('KB-', '')}-${Math.floor(Math.random() * 900 + 100)}`
+    : '';
+  addAuditEntry(
+    'order.refunded',
+    `${order.number} refunded${order.payment.refundChannel === 'paymob' ? ' through Paymob (demo)' : ''}${note ? ` — ${note}` : ''}`,
+    `${order.number} تم استرداده${order.payment.refundChannel === 'paymob' ? ' عبر Paymob (تجريبي)' : ''}${note ? ` — ${note}` : ''}`
+  );
   commit({ type: 'order.refunded', orderId: order.id, orderNumber: order.number });
   return { ok: true, order };
 }
@@ -692,7 +708,7 @@ export function refundOrder(orderId, note = '') {
 /** Demo-only Talabat intake. Production requires an approved Talabat integration. */
 export function importTalabatOrder(spec = {}) {
   const staff = currentStaff();
-  if (!staff || !can(staff.role, 'orders_manage') && !can(staff.role, 'settings_view')) {
+  if (!staff || !staffCan(staff, 'orders_manage') && !staffCan(staff, 'settings_view')) {
     return { ok: false, message: tt('Only a manager or owner can import Talabat orders.', 'المدير أو المالك فقط يمكنه استيراد طلبات طلبات.') };
   }
   const products = state.products.filter((p) => !p.archived && p.available);
@@ -746,16 +762,99 @@ export function importTalabatOrder(spec = {}) {
   return { ok: true, order, message: tt(`${ref} imported as ${order.number}. Duplicate protection is active.`, `تم استيراد ${ref} برقم ${order.number}. حماية التكرار مفعّلة.`) };
 }
 
+function logTalabat(action, label, labelAr, detail, detailAr) {
+  const talabat = state.restaurant.talabat || (state.restaurant.talabat = { log: [] });
+  talabat.log = talabat.log || [];
+  talabat.log.unshift({ id: uid('talabat'), at: nowIso(), action, label, labelAr, detail, detailAr });
+  talabat.log = talabat.log.slice(0, 25);
+}
+
+export function getTalabat() {
+  return state.restaurant.talabat || { approved: false, log: [] };
+}
+
+export function syncTalabatMenu() {
+  const staff = currentStaff();
+  if (!staff || !staffCan(staff, 'orders_manage') && !staffCan(staff, 'settings_view')) {
+    return { ok: false, message: tt('Only a manager or owner can sync the Talabat menu.', 'المدير أو المالك فقط يمكنه مزامنة منيو طلبات.') };
+  }
+  const talabat = state.restaurant.talabat || (state.restaurant.talabat = { log: [] });
+  const products = state.products.filter((p) => !p.archived && !p.hidden);
+  const available = products.filter((p) => p.available);
+  const optionGroups = products.reduce((total, p) => total + (p.options?.length || 0), 0);
+  talabat.lastMenuSyncAt = nowIso();
+  talabat.menuSync = true;
+  talabat.availabilitySync = true;
+  const detail = `${products.length} products mapped, ${available.length} available, ${optionGroups} option groups matched.`;
+  const detailAr = `${products.length} منتجًا مربوط، ${available.length} متاح، و${optionGroups} مجموعة خيارات مطابقة.`;
+  logTalabat('menu_sync', 'Menu availability pushed', 'تم إرسال إتاحة المنيو', detail, detailAr);
+  addAuditEntry('talabat.menu_sync', `Talabat menu sync — ${detail}`, `مزامنة منيو طلبات — ${detailAr}`);
+  commit({ type: 'talabat.synced' });
+  return { ok: true, message: tt(`Talabat menu sync complete. ${detail}`, `تمت مزامنة منيو طلبات. ${detailAr}`) };
+}
+
+export function syncTalabatClosure() {
+  const staff = currentStaff();
+  if (!staff || !staffCan(staff, 'orders_manage') && !staffCan(staff, 'settings_view')) {
+    return { ok: false, message: tt('Only a manager or owner can sync Talabat availability.', 'المدير أو المالك فقط يمكنه مزامنة إتاحة طلبات.') };
+  }
+  const restaurant = state.restaurant;
+  const talabat = restaurant.talabat || (restaurant.talabat = { log: [] });
+  const open = restaurant.isOpen && !restaurant.temporaryClosed;
+  talabat.lastClosureSyncAt = nowIso();
+  talabat.closureSync = true;
+  const detail = open ? 'Restaurant marked open for Talabat orders.' : `Restaurant marked closed for Talabat orders${restaurant.closureMessage ? ` — ${restaurant.closureMessage}` : ''}.`;
+  const detailAr = open ? 'المطعم مفتوح لطلبات طلبات.' : `المطعم مغلق أمام طلبات${restaurant.closureMessageAr ? ` — ${restaurant.closureMessageAr}` : ''}.`;
+  logTalabat('closure_sync', open ? 'Restaurant status pushed: open' : 'Restaurant status pushed: closed', open ? 'تم إرسال حالة المطعم: مفتوح' : 'تم إرسال حالة المطعم: مغلق', detail, detailAr);
+  addAuditEntry('talabat.closure_sync', `Talabat availability sync — ${detail}`, `مزامنة إتاحة طلبات — ${detailAr}`);
+  commit({ type: 'talabat.synced' });
+  return { ok: true, open, message: tt(detail, detailAr) };
+}
+
+export function pushTalabatStatus(orderId) {
+  const staff = currentStaff();
+  if (!staff || !staffCan(staff, 'orders_manage') && !staffCan(staff, 'settings_view')) {
+    return { ok: false, message: tt('Only a manager or owner can send Talabat updates.', 'المدير أو المالك فقط يمكنه إرسال تحديثات طلبات.') };
+  }
+  const order = getOrder(orderId);
+  if (!order || order.source !== 'talabat') {
+    return { ok: false, message: tt('This is not a Talabat order.', 'هذا ليس طلب طلبات.') };
+  }
+  order.talabatSync = order.talabatSync || [];
+  order.talabatSync.unshift({ at: nowIso(), status: order.status, by: staff.name });
+  order.talabatSyncStatus = order.status;
+  const label = STATUS[order.status]?.label || order.status;
+  const labelAr = STATUS[order.status]?.labelAr || label;
+  logTalabat('status_push', `Status update sent: ${label}`, `تم إرسال تحديث الحالة: ${labelAr}`, `${order.number} · Talabat reference ${order.sourceRef || '—'}`, `${order.number} · مرجع طلبات ${order.sourceRef || '—'}`);
+  addAuditEntry('talabat.status_push', `${order.number} status sent to Talabat — ${label}`, `${order.number} تم إرسال الحالة إلى طلبات — ${labelAr}`);
+  commit({ type: 'talabat.synced', orderId: order.id, orderNumber: order.number });
+  return { ok: true, message: tt(`${order.number} status sent to Talabat.`, `تم إرسال حالة ${order.number} إلى طلبات.`) };
+}
+
+export function markTalabatSettled(orderId) {
+  const denied = deny('payments', 'You do not have permission to record settlements.', 'ليس لديك صلاحية تسجيل التسويات.');
+  if (denied) return denied;
+  const order = getOrder(orderId);
+  if (!order || !order.payment.settlement) {
+    return { ok: false, message: tt('This order has no Talabat settlement.', 'لا توجد تسوية طلبات لهذا الطلب.') };
+  }
+  order.payment.settlement.status = 'settled';
+  order.payment.settlement.settledAt = nowIso();
+  addAuditEntry('talabat.settled', `${order.number} Talabat settlement recorded`, `${order.number} تم تسجيل تسوية طلبات`);
+  commit({ type: 'order.paid', orderId: order.id, orderNumber: order.number });
+  return { ok: true, order };
+}
+
 export function openShift({ staffId, openingCash }) {
   const operator = currentStaff();
-  if (!operator || !can(operator.role, 'shifts')) {
+  if (!operator || !staffCan(operator, 'shifts')) {
     return { ok: false, message: tt('You do not have permission to open a shift.', 'ليس لديك صلاحية فتح وردية.') };
   }
   const existing = getOpenShift();
   if (existing) return { ok: false, message: tt(`A shift is already open for ${existing.staffName}. Close it first.`, `توجد وردية مفتوحة بالفعل لـ ${existing.staffName}. أغلقها أولًا.`) };
   const staff = state.staff.find((s) => s.id === (staffId || operator.id));
   if (!staff) return { ok: false, message: tt('Choose a cashier.', 'اختر كاشير.') };
-  if (operator.role === 'cashier' && staff.id !== operator.id) {
+  if (!staffCan(operator, 'shifts_manage') && staff.id !== operator.id) {
     return { ok: false, message: tt('You can only open your own shift.', 'يمكنك فتح ورديتك فقط.') };
   }
   const shift = {
@@ -780,12 +879,12 @@ export function openShift({ staffId, openingCash }) {
 
 export function addShiftMovement(shiftId, { type, amount, note }) {
   const operator = currentStaff();
-  if (!operator || !can(operator.role, 'shifts')) {
+  if (!operator || !staffCan(operator, 'shifts')) {
     return { ok: false, message: tt('You do not have permission to move cash.', 'ليس لديك صلاحية تسجيل حركة نقدية.') };
   }
   const shift = getShift(shiftId);
   if (!shift || shift.status !== 'open') return { ok: false, message: tt('Shift is not open.', 'الوردية غير مفتوحة.') };
-  if (operator.role === 'cashier' && shift.staffId !== operator.id) {
+  if (!staffCan(operator, 'shifts_manage') && shift.staffId !== operator.id) {
     return { ok: false, message: tt('This is not your shift.', 'هذه ليست ورديتك.') };
   }
   const value = Math.round((Number(amount) || 0) * 100) / 100;
@@ -799,12 +898,12 @@ export function addShiftMovement(shiftId, { type, amount, note }) {
 
 export function closeShift(shiftId, { closingCash, note }) {
   const operator = currentStaff();
-  if (!operator || !can(operator.role, 'shifts')) {
+  if (!operator || !staffCan(operator, 'shifts')) {
     return { ok: false, message: tt('You do not have permission to close a shift.', 'ليس لديك صلاحية إغلاق الوردية.') };
   }
   const shift = getShift(shiftId);
   if (!shift || shift.status !== 'open') return { ok: false, message: tt('Shift is not open.', 'الوردية غير مفتوحة.') };
-  if (operator.role === 'cashier' && shift.staffId !== operator.id) {
+  if (!staffCan(operator, 'shifts_manage') && shift.staffId !== operator.id) {
     return { ok: false, message: tt('You can only close your own shift.', 'يمكنك إغلاق ورديتك فقط.') };
   }
   const counted = Math.round((Number(closingCash) || 0) * 100) / 100;
@@ -954,13 +1053,31 @@ export function moveCategory(categoryId, direction) {
   return { ok: true };
 }
 
+function normaliseOverrides(role, overrides, selectedCaps) {
+  if (!overrides && !selectedCaps) return { grant: [], deny: [] };
+  if (overrides && !selectedCaps) {
+    return {
+      grant: [...new Set(overrides.grant || [])],
+      deny: [...new Set(overrides.deny || [])],
+    };
+  }
+  const roleCaps = new Set(CAPABILITIES[role] || []);
+  if (roleCaps.has('*')) return { grant: [], deny: [] };
+  const selected = new Set(selectedCaps || []);
+  return {
+    grant: [...selected].filter((cap) => !roleCaps.has(cap)),
+    deny: [...roleCaps].filter((cap) => cap !== '*' && !selected.has(cap)),
+  };
+}
+
 export function saveStaff(data) {
   const staff = currentStaff();
-  if (!staff || !can(staff.role, 'settings_view')) {
-    return { ok: false, message: tt('Only the owner can manage staff accounts.', 'المالك فقط يمكنه إدارة حسابات الموظفين.') };
+  if (!staff || !staffCan(staff, 'staff_manage')) {
+    return { ok: false, message: tt('Only an Admin with staff permission can manage staff accounts.', 'المدير الذي يملك صلاحية الموظفين فقط يمكنه إدارة الحسابات.') };
   }
-  if (data.id && data.id === staff.id && (data.role !== 'owner' || data.active === false)) {
-    return { ok: false, message: tt('You cannot change your own owner role or disable your own account.', 'لا يمكنك تغيير دور المالك الخاص بك أو تعطيل حسابك.') };
+  const editingSelf = !!data.id && data.id === staff.id;
+  if (editingSelf && (data.role !== staff.role || data.active === false)) {
+    return { ok: false, message: tt('You cannot change your own role or disable your own account.', 'لا يمكنك تغيير دورك أو تعطيل حسابك.') };
   }
   const phone = normPhone(data.phone);
   if (phone.length < 10) return { ok: false, message: tt('Enter a valid phone number.', 'أدخل رقم هاتف صالحًا.') };
@@ -973,13 +1090,23 @@ export function saveStaff(data) {
   if (data.id) {
     const existing = state.staff.find((s) => s.id === data.id);
     if (!existing) return { ok: false, message: tt('Staff account not found.', 'حساب الموظف غير موجود.') };
+    if (existing.role === 'owner' && staff.role !== 'owner') {
+      return { ok: false, message: tt('Only the owner can edit the owner account.', 'المالك فقط يمكنه تعديل حساب المالك.') };
+    }
+    const oldRole = existing.role;
     existing.name = data.name.trim();
     existing.nameAr = String(data.nameAr || existing.nameAr || '').trim();
     existing.phone = phone;
     existing.role = data.role;
     existing.active = data.active !== false;
+    if (!editingSelf) {
+      existing.permissionOverrides = normaliseOverrides(data.role, data.permissionOverrides, data.selectedCaps);
+    }
     if (data.password) existing.password = data.password;
-    addAuditEntry('staff.updated', `${existing.name} updated (${data.role})`, `تم تحديث ${existing.nameAr || existing.name} (${data.role})`);
+    addAuditEntry('staff.updated', `${existing.name} updated (${oldRole === data.role ? data.role : `${oldRole} → ${data.role}`})`, `تم تحديث ${existing.nameAr || existing.name} (${oldRole === data.role ? data.role : `${oldRole} → ${data.role}`})`);
+    if (!editingSelf && data.selectedCaps) {
+      addAuditEntry('staff.permissions', `${existing.name}'s individual permissions updated`, `تم تحديث صلاحيات ${existing.nameAr || existing.name}`);
+    }
   } else {
     state.staff.push({
       id: uid('staff'),
@@ -989,6 +1116,7 @@ export function saveStaff(data) {
       password: data.password,
       role: data.role,
       active: data.active !== false,
+      permissionOverrides: normaliseOverrides(data.role, data.permissionOverrides, data.selectedCaps),
       createdAt: nowIso(),
     });
     addAuditEntry('staff.created', `${data.name} added as ${data.role}`, `تمت إضافة ${data.nameAr || data.name} كـ ${data.role}`);
@@ -999,10 +1127,11 @@ export function saveStaff(data) {
 
 export function toggleStaffActive(staffId) {
   const staff = currentStaff();
-  if (!staff || !can(staff.role, 'settings_view')) return { ok: false, message: tt('Only the owner can manage staff accounts.', 'المالك فقط يمكنه إدارة حسابات الموظفين.') };
+  if (!staff || !staffCan(staff, 'staff_manage')) return { ok: false, message: tt('Only an Admin with staff permission can manage staff accounts.', 'المدير الذي يملك صلاحية الموظفين فقط يمكنه إدارة الحسابات.') };
   const target = state.staff.find((s) => s.id === staffId);
   if (!target) return { ok: false, message: tt('Staff account not found.', 'حساب الموظف غير موجود.') };
   if (target.id === staff.id) return { ok: false, message: tt('You cannot disable your own account.', 'لا يمكنك تعطيل حسابك.') };
+  if (target.role === 'owner' && staff.role !== 'owner') return { ok: false, message: tt('Only the owner can change the owner account.', 'المالك فقط يمكنه تعديل حساب المالك.') };
   target.active = !target.active;
   addAuditEntry('staff.updated', `${target.name} ${target.active ? 'enabled' : 'disabled'}`, `${target.nameAr || target.name} ${target.active ? 'تم تفعيله' : 'تم تعطيله'}`);
   commit({ type: 'staff.updated' });
@@ -1011,7 +1140,7 @@ export function toggleStaffActive(staffId) {
 
 export function saveRestaurant(patch) {
   const staff = currentStaff();
-  if (!staff || !can(staff.role, 'settings_view')) return { ok: false, message: tt('Only the owner can edit settings.', 'المالك فقط يمكنه تعديل الإعدادات.') };
+  if (!staff || !staffCan(staff, 'settings_view')) return { ok: false, message: tt('Only an Admin with settings permission can edit settings.', 'المدير الذي يملك صلاحية الإعدادات فقط يمكنه تعديلها.') };
   Object.assign(state.restaurant, patch, { updatedAt: nowIso() });
   addAuditEntry('settings.updated', 'Restaurant settings updated', 'تم تحديث إعدادات المطعم');
   commit({ type: 'settings.updated' });
@@ -1092,8 +1221,12 @@ export function updateOrderCustomer(orderId, customer) {
       if (state.restaurant.delivery.freeOver > 0 && order.subtotal >= state.restaurant.delivery.freeOver) fee = 0;
       order.deliveryFee = fee;
       const taxable = Math.max(0, order.subtotal - (order.discount?.amount || 0)) + fee;
-      order.tax = Math.round(taxable * ((state.restaurant.taxRate || 0) / 100) * 100) / 100;
-      order.total = Math.max(0, Math.round((order.subtotal - (order.discount?.amount || 0) + fee + order.tax) * 100) / 100);
+      const rate = state.restaurant.taxRate || 0;
+      const inclusive = state.restaurant.taxMode === 'inclusive';
+      order.tax = inclusive
+        ? Math.round(taxable * (rate / (100 + rate)) * 100) / 100
+        : Math.round(taxable * (rate / 100) * 100) / 100;
+      order.total = Math.max(0, Math.round((inclusive ? taxable : taxable + order.tax) * 100) / 100);
     }
   }
   const customerRecord = state.customers.find((c) => c.phone === phone || c.phone === order.customer.phone);

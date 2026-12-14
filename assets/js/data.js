@@ -1,7 +1,7 @@
 import { addDays, dayKey, endOfDay, startOfDay } from './utils.js';
 
-export const DB_KEY = 'kebda_house_db_v3';
-export const SESSION_KEY = 'kebda_house_session_v3';
+export const DB_KEY = 'kebda_house_db_v4';
+export const SESSION_KEY = 'kebda_house_session_v4';
 
 export const ART = {
   kebda: 'assets/img/food/kebda.svg',
@@ -75,8 +75,8 @@ export const ROLE_META = {
   manager: {
     label: 'Manager',
     labelAr: 'المدير',
-    blurb: 'Runs the day to day: menu, orders, shifts and reports.',
-    blurbAr: 'يدير التشغيل اليومي: المنيو والطلبات والورديات والتقارير.',
+    blurb: 'Runs the day to day: menu, orders, shifts and reports. Staff access is granted per person.',
+    blurbAr: 'يدير التشغيل اليومي: المنيو والطلبات والورديات والتقارير. صلاحية الموظفين تُمنح لكل شخص على حدة.',
     tone: 'amber',
   },
   cashier: {
@@ -106,16 +106,25 @@ export const CAPABILITIES = {
 };
 
 export const CAP_LABELS = [
-  ['menu_edit', 'Manage menu, prices & availability', 'إدارة المنيو والأسعار والإتاحة'],
+  ['dashboard', 'Open the admin overview', 'فتح النظرة العامة للإدارة'],
+  ['orders', 'View the shared order list', 'عرض قائمة الطلبات المشتركة'],
   ['orders_manage', 'Accept, prepare and complete orders', 'قبول الطلبات وتحضيرها وإكمالها'],
-  ['discounts', 'Apply discounts and coupons', 'تطبيق الخصومات والكوبونات'],
-  ['cancel', 'Cancel orders', 'إلغاء الطلبات'],
-  ['refunds', 'Record refunds & payment corrections', 'تسجيل المبالغ المستردة وتصحيح المدفوعات'],
+  ['menu', 'View the menu manager', 'عرض إدارة المنيو'],
+  ['menu_edit', 'Manage menu, prices, offers & availability', 'إدارة المنيو والأسعار والعروض والإتاحة'],
+  ['pos', 'Open the cashier POS', 'فتح شاشة الكاشير'],
+  ['kds', 'Open the shared kitchen screen', 'فتح شاشة المطبخ المشتركة'],
   ['payments', 'Record payments & mark orders paid', 'تسجيل المدفوعات وتأكيد دفع الطلبات'],
-  ['reports', 'View financial reports', 'عرض التقارير المالية'],
+  ['discounts', 'Apply staff-authorised discounts', 'تطبيق الخصومات المصرح بها للموظفين'],
+  ['cancel', 'Cancel or reject orders', 'إلغاء أو رفض الطلبات'],
+  ['refunds', 'Record refunds & payment corrections', 'تسجيل المبالغ المستردة وتصحيح المدفوعات'],
+  ['print', 'Print customer and restaurant receipts', 'طباعة إيصال العميل ونسخة المطعم'],
+  ['shifts', 'View cashier shifts', 'عرض ورديات الكاشير'],
   ['shifts_manage', 'Open, close & reconcile shifts', 'فتح وإغلاق وتسوية الورديات'],
+  ['customers', 'View customer records', 'عرض سجلات العملاء'],
+  ['reports', 'View financial reports & activity', 'عرض التقارير المالية وسجل النشاط'],
   ['staff_view', 'View staff accounts', 'عرض حسابات الموظفين'],
-  ['settings_view', 'Edit settings & manage staff accounts', 'تعديل الإعدادات وإدارة حسابات الموظفين'],
+  ['staff_manage', 'Create staff accounts & set permissions', 'إنشاء حسابات الموظفين وتحديد الصلاحيات'],
+  ['settings_view', 'View & edit restaurant settings', 'عرض وتعديل إعدادات المطعم'],
 ];
 
 export function can(role, capability) {
@@ -123,8 +132,20 @@ export function can(role, capability) {
   return caps.includes('*') || caps.includes(capability);
 }
 
+/** Role defaults, plus grants/denies set on the individual staff account. */
 export function staffCan(staff, capability) {
-  return !!staff && can(staff.role, capability);
+  if (!staff) return false;
+  const base = CAPABILITIES[staff.role] || [];
+  if (base.includes('*')) return true;
+  const overrides = staff.permissionOverrides || {};
+  if (Array.isArray(overrides.deny) && overrides.deny.includes(capability)) return false;
+  if (Array.isArray(overrides.grant) && overrides.grant.includes(capability)) return true;
+  return base.includes(capability);
+}
+
+export function customPermissionCount(staff) {
+  const overrides = staff?.permissionOverrides || {};
+  return (overrides.grant?.length || 0) + (overrides.deny?.length || 0);
 }
 
 const sandwichOptions = () => [
@@ -254,10 +275,10 @@ function buildCategories() {
 
 function buildStaff() {
   return [
-    { id: 'staff_owner', name: 'Ahmed El-Sayed', nameAr: 'أحمد السيد', phone: '01001112233', password: 'owner123', role: 'owner', active: true, createdAt: nowMinus(60 * 24 * 400) },
-    { id: 'staff_manager', name: 'Mona Khalil', nameAr: 'منى خليل', phone: '01112223344', password: 'manager123', role: 'manager', active: true, createdAt: nowMinus(60 * 24 * 320) },
-    { id: 'staff_cashier', name: 'Karim Adel', nameAr: 'كريم عادل', phone: '01223334455', password: 'cashier123', role: 'cashier', active: true, createdAt: nowMinus(60 * 24 * 210) },
-    { id: 'staff_kitchen', name: 'Hany Mostafa', nameAr: 'هاني مصطفى', phone: '01554445566', password: 'kitchen123', role: 'kitchen', active: true, createdAt: nowMinus(60 * 24 * 180) },
+    { id: 'staff_owner', name: 'Ahmed El-Sayed', nameAr: 'أحمد السيد', phone: '01001112233', password: 'owner123', role: 'owner', active: true, permissionOverrides: { grant: [], deny: [] }, createdAt: nowMinus(60 * 24 * 400) },
+    { id: 'staff_manager', name: 'Mona Khalil', nameAr: 'منى خليل', phone: '01112223344', password: 'manager123', role: 'manager', active: true, permissionOverrides: { grant: ['staff_manage'], deny: [] }, createdAt: nowMinus(60 * 24 * 320) },
+    { id: 'staff_cashier', name: 'Karim Adel', nameAr: 'كريم عادل', phone: '01223334455', password: 'cashier123', role: 'cashier', active: true, permissionOverrides: { grant: [], deny: [] }, createdAt: nowMinus(60 * 24 * 210) },
+    { id: 'staff_kitchen', name: 'Hany Mostafa', nameAr: 'هاني مصطفى', phone: '01554445566', password: 'kitchen123', role: 'kitchen', active: true, permissionOverrides: { grant: [], deny: [] }, createdAt: nowMinus(60 * 24 * 180) },
   ];
 }
 
@@ -367,10 +388,55 @@ function buildSeed() {
     closureMessageAr: 'المطبخ مغلق مؤقتًا. تقدر تتصفح المنيو وتطلب لما نفتح.',
     currency: 'EGP',
     currencyAr: 'ج.م',
-    taxRate: 0,
-    taxNumber: '',
+    taxRate: 14,
+    taxMode: 'inclusive',
+    taxNumber: '100-123-456',
+    taxNote: 'Prices include 14% VAT',
+    taxNoteAr: 'الأسعار تشمل ضريبة القيمة المضافة 14%',
     receiptFooter: 'Shukran! Thank you for eating with us.',
     receiptFooterAr: 'شكرًا! نورتنا.',
+    receipt: {
+      printerModel: 'Epson TM-T20III (demo)',
+      connection: 'USB',
+      paperWidth: '80',
+      autoPrint: false,
+      customerFooter: 'Shukran! Thank you for eating with us.',
+      customerFooterAr: 'شكرًا! نورتنا.',
+      restaurantFooter: 'Restaurant copy — keep with the shift records.',
+      restaurantFooterAr: 'نسخة المطعم — احتفظ بها مع سجلات الوردية.',
+      autoPrintHint: 'Print both copies automatically after every confirmed POS sale.',
+      autoPrintHintAr: 'اطبع النسختين تلقائيًا بعد كل عملية بيع مؤكدة في الكاشير.',
+    },
+    talabat: {
+      approved: true,
+      partnerRef: 'TB-PARTNER-2041',
+      menuSync: true,
+      availabilitySync: true,
+      closureSync: true,
+      statusSync: true,
+      lastMenuSyncAt: nowMinus(180),
+      lastClosureSyncAt: nowMinus(180),
+      log: [
+        {
+          id: 'talabat_seed_1',
+          at: nowMinus(180),
+          action: 'menu_sync',
+          label: 'Menu availability pushed',
+          labelAr: 'تم إرسال إتاحة المنيو',
+          detail: '22 of 22 available products mapped; 28 option groups matched.',
+          detailAr: 'تم ربط 22 من 22 منتجًا متاحًا؛ و28 مجموعة خيارات مطابقة.',
+        },
+        {
+          id: 'talabat_seed_2',
+          at: nowMinus(180),
+          action: 'closure_sync',
+          label: 'Restaurant status pushed',
+          labelAr: 'تم إرسال حالة المطعم',
+          detail: 'Restaurant marked open for Talabat orders.',
+          detailAr: 'المطعم مفتوح لطلبات طلبات.',
+        },
+      ],
+    },
     prepTime: '15–20 min',
     prepTimeAr: '15–20 دقيقة',
     delivery: {
@@ -473,8 +539,13 @@ function buildSeed() {
       }
     }
     const discountedSubtotal = subtotal - (discount?.amount || 0);
-    const tax = Math.round((discountedSubtotal + deliveryFee) * (restaurant.taxRate / 100) * 100) / 100;
-    const total = Math.round((discountedSubtotal + deliveryFee + tax) * 100) / 100;
+    const taxable = discountedSubtotal + deliveryFee;
+    const tax = restaurant.taxMode === 'inclusive'
+      ? Math.round(taxable * (restaurant.taxRate / (100 + restaurant.taxRate)) * 100) / 100
+      : Math.round(taxable * (restaurant.taxRate / 100) * 100) / 100;
+    const total = restaurant.taxMode === 'inclusive'
+      ? Math.round(taxable * 100) / 100
+      : Math.round((taxable + tax) * 100) / 100;
     const createdAt = spec.createdAt;
     const isTalabat = spec.source === 'talabat';
     const actor = spec.source === 'website' ? 'Website' : isTalabat ? 'Talabat' : staffByRole.cashier.name;
@@ -723,7 +794,7 @@ function buildSeed() {
   ];
 
   const state = {
-    version: 3,
+    version: 4,
     rev: 1,
     createdAt: new Date().toISOString(),
     restaurant,

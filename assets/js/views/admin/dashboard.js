@@ -1,7 +1,7 @@
 import { adminShell, pageHead } from '../../layout.js';
 import { icon } from '../../icons.js';
 import { getOrders, getOpenShift, getShiftSummary, currentStaff, subscribe, getState } from '../../store.js';
-import { STATUS, ACTIVE_STATUSES, can, ORDER_TYPES, SOURCES } from '../../data.js';
+import { STATUS, ACTIVE_STATUSES, staffCan, ORDER_TYPES, SOURCES } from '../../data.js';
 import {
   esc, money, num, sum, timeAgo, fmtTime, isToday, addDays, startOfDay, endOfDay,
   fmtWaiting, fmtDateTime,
@@ -15,7 +15,7 @@ export function renderAdminDashboard(root) {
   const staff = currentStaff();
   const role = staff?.role || 'owner';
   const firstName = (pickText(staff, 'name') || tt('there', 'صديقي')).split(' ')[0];
-  const canPos = can(role, 'pos');
+  const canPos = staffCan(staff, 'pos');
 
   root.innerHTML = adminShell({
     active: 'dashboard',
@@ -77,7 +77,7 @@ export function renderAdminDashboard(root) {
         <div class="alert-strip alert-strip--red">
           ${icon('alert', 17)}
           <span><strong>${tt('Restaurant is closed.', 'المطعم مغلق.')}</strong> ${tt('The website is not accepting new orders until you reopen in Settings.', 'الموقع لا يستقبل طلبات جديدة حتى تعيد الفتح من الإعدادات.')}</span>
-          ${can(role, 'settings_view') ? `<a href="#/admin/settings" class="btn btn--sm btn--dark">${tt('Open settings', 'فتح الإعدادات')}</a>` : ''}
+          ${staffCan(staff, 'settings_view') ? `<a href="#/admin/settings" class="btn btn--sm btn--dark">${tt('Open settings', 'فتح الإعدادات')}</a>` : ''}
         </div>
       ` : ''}
       ${newOrders.length ? `
@@ -96,7 +96,7 @@ export function renderAdminDashboard(root) {
         </div>
         <div class="dashboard-hello__actions">
           <a href="#/admin/orders" class="btn btn--ghost btn--sm">${icon('clipboard', 15)} ${tt('All orders', 'كل الطلبات')}</a>
-          ${can(role, 'kds') ? `<a href="#/kds" class="btn btn--ghost btn--sm">${icon('chef', 15)} ${tt('Kitchen display', 'شاشة المطبخ')}</a>` : ''}
+          ${staffCan(staff, 'kds') ? `<a href="#/kds" class="btn btn--ghost btn--sm">${icon('chef', 15)} ${tt('Kitchen display', 'شاشة المطبخ')}</a>` : ''}
         </div>
       </div>
 
@@ -224,9 +224,9 @@ export function renderAdminDashboard(root) {
           `}
           <div class="quick-actions">
             <a href="#/pos">${icon('wallet', 17)} ${tt('POS', 'الكاشير')}</a>
-            ${can(role, 'kds') ? `<a href="#/kds">${icon('chef', 17)} ${tt('Kitchen', 'المطبخ')}</a>` : ''}
-            ${can(role, 'menu') ? `<a href="#/admin/menu">${icon('book', 17)} ${tt('Menu', 'المنيو')}</a>` : ''}
-            ${can(role, 'reports') ? `<a href="#/admin/reports">${icon('chart', 17)} ${tt('Reports', 'التقارير')}</a>` : ''}
+            ${staffCan(staff, 'kds') ? `<a href="#/kds">${icon('chef', 17)} ${tt('Kitchen', 'المطبخ')}</a>` : ''}
+            ${staffCan(staff, 'menu') ? `<a href="#/admin/menu">${icon('book', 17)} ${tt('Menu', 'المنيو')}</a>` : ''}
+            ${staffCan(staff, 'reports') ? `<a href="#/admin/reports">${icon('chart', 17)} ${tt('Reports', 'التقارير')}</a>` : ''}
           </div>
         </section>
       </div>

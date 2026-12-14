@@ -120,7 +120,7 @@ export function renderAdminReports(root) {
     const talabatPaid = paid.filter((o) => o.source === 'talabat');
     const talabatOrders = filtered.filter((o) => o.source === 'talabat');
     const talabatSettled = talabatOrders.filter((o) => o.payment.settlement?.status === 'settled');
-    const talabatPending = talabatOrders.filter((o) => o.payment.settlement?.status !== 'settled');
+    const talabatPending = talabatOrders.filter((o) => o.payment.settlement?.status === 'pending');
     const discountMap = new Map();
     paid.forEach((order) => {
       if (!order.discount) return;

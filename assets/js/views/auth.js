@@ -1,7 +1,7 @@
 import { brandGlyph } from '../layout.js';
 import { icon } from '../icons.js';
 import { getRestaurant, login, currentStaff } from '../store.js';
-import { ROLE_META, can } from '../data.js';
+import { ROLE_META, staffCan } from '../data.js';
 import { esc, fmtPhone, greeting } from '../utils.js';
 import { toast } from '../ui.js';
 import { tt, labelOf, langToggleHtml, pickText } from '../i18n.js';
@@ -12,10 +12,15 @@ function defaultRoute(role) {
   return '#/admin';
 }
 
-export function areaAllowed(role, path) {
-  if (path.startsWith('/admin')) return ['owner', 'manager', 'cashier'].includes(role);
-  if (path.startsWith('/pos')) return ['owner', 'manager', 'cashier'].includes(role);
-  if (path.startsWith('/kds')) return ['owner', 'manager', 'kitchen'].includes(role);
+export function areaAllowed(staffOrRole, path) {
+  const staff = typeof staffOrRole === 'string' ? { role: staffOrRole } : staffOrRole;
+  if (!staff) return false;
+  if (path.startsWith('/admin')) {
+    return ['dashboard', 'orders', 'menu', 'pos', 'kds', 'shifts', 'reports', 'customers', 'staff_view', 'settings_view']
+      .some((cap) => staffCan(staff, cap));
+  }
+  if (path.startsWith('/pos')) return staffCan(staff, 'pos');
+  if (path.startsWith('/kds')) return staffCan(staff, 'kds');
   return true;
 }
 

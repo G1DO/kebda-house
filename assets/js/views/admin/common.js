@@ -1,7 +1,7 @@
 import { icon } from '../../icons.js';
 import { openModal, toast } from '../../ui.js';
 import { currentStaff, getStaff, getOpenShift, openShift } from '../../store.js';
-import { ROLE_META, PAYMENT_METHODS } from '../../data.js';
+import { ROLE_META, PAYMENT_METHODS, staffCan } from '../../data.js';
 import { esc, money, moneyShort, sum } from '../../utils.js';
 import { tt, labelOf, itemText, langLocale } from '../../i18n.js';
 
@@ -130,8 +130,8 @@ export function openShiftModal({ onOpened, title = tt('Open a new shift', 'فت�
     return;
   }
   const me = currentStaff();
-  const staff = getStaff().filter((s) => s.active && ['cashier', 'manager', 'owner'].includes(s.role));
-  const canChoose = me && ['owner', 'manager'].includes(me.role);
+  const staff = getStaff().filter((s) => s.active && (staffCan(s, 'shifts') || staffCan(s, 'pos')));
+  const canChoose = staffCan(me, 'shifts_manage');
   const { close } = openModal({
     title,
     subtitle,
